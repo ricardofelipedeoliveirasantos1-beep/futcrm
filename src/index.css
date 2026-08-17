@@ -1,0 +1,44 @@
+@import "tailwindcss";
+@config "../tailwind.config.js";
+
+@layer utilities {
+  .neon-text-cyan { text-shadow: 0 0 12px rgba(0,240,255,0.6); }
+  .neon-text-green { text-shadow: 0 0 12px rgba(0,255,136,0.6); }
+  .neon-text-orange { text-shadow: 0 0 12px rgba(255,153,0,0.6); }
+  .neon-text-red { text-shadow: 0 0 12px rgba(255,0,85,0.6); }
+  .neon-text-purple { text-shadow: 0 0 12px rgba(176,38,255,0.6); }
+  
+  .neon-border-cyan { box-shadow: 0 0 15px rgba(0,240,255,0.3); border-color: rgba(0,240,255,0.5); }
+  .neon-border-green { box-shadow: 0 0 15px rgba(0,255,136,0.3); border-color: rgba(0,255,136,0.5); }
+  
+  .neon-btn-cyan { 
+    box-shadow: 0 0 15px rgba(0,240,255,0.4); 
+    border: 1px solid rgba(0,240,255,0.5); 
+    transition: all 0.3s ease;
+  }
+  .neon-btn-cyan:hover { box-shadow: 0 0 25px rgba(0,240,255,0.7); }
+
+  .neon-btn-green { 
+    box-shadow: 0 0 15px rgba(0,255,136,0.4); 
+    border: 1px solid rgba(0,255,136,0.5); 
+    transition: all 0.3s ease;
+  }
+  .neon-btn-green:hover { box-shadow: 0 0 25px rgba(0,255,136,0.7); }
+
+  .neon-card { 
+    background: linear-gradient(145deg, #12121e 0%, #0b0b12 100%);
+    box-shadow: 4px 4px 15px rgba(0,0,0,0.4), -4px -4px 15px rgba(255,255,255,0.02);
+  }
+}
+
+@keyframes warning-glow {
+  0%, 100% { box-shadow: 0 0 15px rgba(255,0,85,0.4); border-color: rgba(255,0,85,0.5); }
+  50% { box-shadow: 0 0 30px rgba(0,240,255,0.6); border-color: rgba(0,240,255,0.8); }
+}
+.animate-glow-grave { animation: warning-glow 2s infinite ease-in-out; }
+
+@keyframes warning-glow-orange {
+  0%, 100% { box-shadow: 0 0 15px rgba(255,153,0,0.4); border-color: rgba(255,153,0,0.5); }
+  50% { box-shadow: 0 0 25px rgba(255,153,0,0.7); border-color: rgba(255,153,0,0.8); }
+}
+.animate-glow-importante { animation: warning-glow-orange 2s infinite ease-in-out; }

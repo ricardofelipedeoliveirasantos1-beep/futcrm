@@ -1,0 +1,1735 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="h-full bg-[#050508]">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>CRMFUT - PWA SaaS de Gestão Esportiva</title>
+
+  <!-- PWA Meta Tags & Manifest -->
+  <meta name="theme-color" content="#050508">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href='data:application/manifest+json,{"name":"CRMFUT","short_name":"CRMFUT","start_url":".","display":"standalone","background_color":"#050508","theme_color":"#050508","icons":[{"src":"https://cdn-icons-png.flaticon.com/512/53/53283.png","sizes":"512x512","type":"image/png"}]}'>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            dark: { 950: '#050508', 900: '#0b0b12', 800: '#12121e', 700: '#1b1b2e' },
+            neon: { cyan: '#00f0ff', green: '#00ff88', orange: '#ff9900', red: '#ff0055', purple: '#b026ff', blue: '#3b82f6', gold: '#ffd700' }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background-color: #050508; -webkit-tap-highlight-color: transparent; }
+    .custom-scrollbar::-webkit-scrollbar { width: 5px; height: 5px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #1f1f35; border-radius: 4px; }
+
+    .neon-btn-green {
+      border: 1px solid #00ff88;
+      box-shadow: 0 0 10px rgba(0, 255, 136, 0.3);
+      transition: all 0.2s ease-in-out;
+    }
+    .neon-btn-green:active { transform: scale(0.97); }
+
+    .neon-btn-cyan {
+      border: 1px solid #00f0ff;
+      box-shadow: 0 0 10px rgba(0, 240, 255, 0.3);
+      transition: all 0.2s ease-in-out;
+    }
+    .neon-btn-cyan:active { transform: scale(0.97); }
+
+    .neon-card {
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: linear-gradient(145deg, #0b0b12, #12121e);
+      backdrop-filter: blur(10px);
+    }
+
+    @keyframes police-siren {
+      0%, 100% { border-color: #ff0055; box-shadow: 0 0 12px rgba(255, 0, 85, 0.6); }
+      50% { border-color: #00f0ff; box-shadow: 0 0 12px rgba(0, 240, 255, 0.6); }
+    }
+    .animate-siren-grave { animation: police-siren 1.2s infinite ease-in-out; }
+
+    @keyframes warning-glow {
+      0%, 100% { border-color: #ff9900; box-shadow: 0 0 10px rgba(255, 153, 0, 0.5); }
+      50% { border-color: #ffcc00; box-shadow: 0 0 15px rgba(255, 204, 0, 0.7); }
+    }
+    .animate-glow-importante { animation: warning-glow 2s infinite ease-in-out; }
+  </style>
+</head>
+<body class="h-full text-slate-100 antialiased flex flex-col min-h-screen relative">
+
+  <!-- SAAS LANDING / LOGIN -->
+  <div id="saas-wrapper" class="h-full flex flex-col items-center justify-center p-4 z-50 bg-dark-950 absolute inset-0">
+    <div class="text-center mb-8">
+      <h1 class="text-4xl font-black text-white uppercase tracking-wider mb-2">CRM<span class="text-neon-cyan">FUT</span> <span class="text-neon-green">SaaS</span></h1>
+      <p class="text-slate-400 text-sm">A plataforma definitiva para organizar seu futebol.</p>
+    </div>
+    
+    <div class="w-full max-w-md neon-card p-6 rounded-3xl space-y-6">
+      <h2 class="text-xl font-bold text-center uppercase tracking-wider">Acessar Conta</h2>
+      
+      <div class="space-y-4">
+        <div>
+          <label class="text-[10px] text-slate-400 uppercase font-bold">Email</label>
+          <input type="email" id="saas-email" placeholder="seu@email.com" class="w-full bg-dark-900 border border-white/10 rounded-xl p-3 text-white focus:border-neon-cyan focus:outline-none">
+        </div>
+        <div>
+          <label class="text-[10px] text-slate-400 uppercase font-bold">Senha</label>
+          <input type="password" id="saas-password" placeholder="••••••••" class="w-full bg-dark-900 border border-white/10 rounded-xl p-3 text-white focus:border-neon-cyan focus:outline-none">
+        </div>
+        <button type="button" onclick="loginSaaS()" class="w-full bg-dark-800 text-neon-cyan font-black py-3.5 rounded-xl neon-btn-cyan uppercase tracking-wider cursor-pointer">
+          ENTRAR
+        </button>
+      </div>
+      
+      <div class="text-center border-t border-white/10 pt-4">
+        <p class="text-xs text-slate-400 mb-3">Ainda não tem uma conta?</p>
+        <button type="button" onclick="showPlans()" class="text-neon-green font-bold text-xs uppercase hover:underline cursor-pointer">Ver Planos e Cadastrar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="saas-plans" class="hidden h-full flex flex-col items-center justify-center p-4 z-50 bg-dark-950 absolute inset-0 overflow-y-auto">
+     <div class="text-center mb-8 mt-10">
+      <h2 class="text-3xl font-black text-white uppercase tracking-wider">Escolha seu Plano</h2>
+      <p class="text-slate-400 text-sm mt-2">Planos flexíveis para times de todos os tamanhos.</p>
+    </div>
+    
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl w-full pb-10">
+      <!-- PLANO FREE -->
+      <div class="neon-card p-6 rounded-3xl space-y-4 border border-white/10 relative">
+        <h3 class="text-xl font-black text-white uppercase">Plano Amador</h3>
+        <p class="text-3xl font-black text-white">Grátis <span class="text-sm font-normal text-slate-400">/ sempre</span></p>
+        <ul class="text-sm text-slate-300 space-y-2 py-4">
+          <li><i class="fa-solid fa-check text-neon-green mr-2"></i> Até 20 jogadores</li>
+          <li><i class="fa-solid fa-check text-neon-green mr-2"></i> Sorteio de times (Fut5)</li>
+          <li><i class="fa-solid fa-check text-neon-green mr-2"></i> Estatísticas básicas</li>
+        </ul>
+        <button type="button" onclick="registerSaaS('free')" class="w-full bg-dark-800 text-white font-bold py-3 rounded-xl border border-white/20 hover:bg-white/10 cursor-pointer">
+          COMEÇAR GRÁTIS
+        </button>
+      </div>
+      
+      <!-- PLANO PRO -->
+      <div class="neon-card p-6 rounded-3xl space-y-4 border border-neon-green/50 relative overflow-hidden">
+        <div class="absolute top-4 right-4 bg-neon-green text-dark-950 text-[10px] font-black px-2 py-1 rounded uppercase">Mais Popular</div>
+        <h3 class="text-xl font-black text-neon-green uppercase">Plano Pro</h3>
+        <p class="text-3xl font-black text-white">R$ 29,90 <span class="text-sm font-normal text-slate-400">/ mês</span></p>
+        <ul class="text-sm text-slate-300 space-y-2 py-4">
+          <li><i class="fa-solid fa-check text-neon-green mr-2"></i> Jogadores Ilimitados</li>
+          <li><i class="fa-solid fa-check text-neon-green mr-2"></i> Sorteios Fut5, Fut7 e Fut11</li>
+          <li><i class="fa-solid fa-check text-neon-green mr-2"></i> Gestão Financeira Completa</li>
+          <li><i class="fa-solid fa-check text-neon-green mr-2"></i> Ranking e Histórico</li>
+        </ul>
+        <button type="button" onclick="registerSaaS('pro')" class="w-full bg-dark-800 text-neon-green font-black py-3 rounded-xl neon-btn-green cursor-pointer">
+          ASSINAR PRO
+        </button>
+      </div>
+    </div>
+    
+    <button type="button" onclick="hidePlans()" class="text-slate-400 text-sm hover:text-white cursor-pointer mb-10"><i class="fa-solid fa-arrow-left"></i> Voltar para o Login</button>
+  </div>
+
+  <div id="app-wrapper" class="hidden flex-col h-full min-h-screen">
+  <!-- TOPBAR -->
+  <header class="bg-dark-900 border-b border-white/10 h-16 px-4 flex justify-between items-center sticky top-0 z-30">
+    <button type="button" onclick="toggleSidebar()" class="w-10 h-10 bg-dark-800 rounded-xl flex items-center justify-center text-slate-200 neon-btn-cyan cursor-pointer">
+      <i class="fa-solid fa-bars text-lg"></i>
+    </button>
+
+    <div class="flex items-center gap-2.5 justify-center flex-1 mx-2">
+      <div id="header-logo-icon" class="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 to-emerald-400 font-black text-slate-950 flex items-center justify-center text-base border-2 border-neon-cyan shadow-[0_0_15px_rgba(0,240,255,0.6)] overflow-hidden">
+        CF
+      </div>
+      <span id="header-logo-text" class="font-black text-lg md:text-xl tracking-wider text-white uppercase">CRM<span class="text-neon-cyan">FUT</span></span>
+    </div>
+
+    <button type="button" onclick="toggleRole()" id="role-toggle-btn" class="bg-dark-800 text-neon-green border border-neon-green/40 px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-2 shadow-[0_0_8px_rgba(0,255,136,0.2)] cursor-pointer">
+      <i class="fa-solid fa-user-shield"></i> <span id="current-role-label">Perfil: ADM</span>
+    </button>
+    <button type="button" onclick="logoutSaaS()" class="ml-2 bg-dark-800 text-neon-red border border-neon-red/40 px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-2 shadow-[0_0_8px_rgba(255,0,85,0.2)] cursor-pointer">
+      <i class="fa-solid fa-right-from-bracket"></i>
+    </button>
+  </header>
+
+  <div class="flex flex-1 overflow-hidden relative">
+
+    <!-- SIDEBAR -->
+    <aside id="sidebar" class="bg-dark-900 border-r border-white/10 w-64 fixed md:static inset-y-0 left-0 z-50 transform -translate-x-full md:translate-x-0 transition-transform duration-200 flex flex-col justify-between">
+      <div class="p-4 space-y-1.5 overflow-y-auto custom-scrollbar">
+        <p class="text-[11px] font-black uppercase tracking-wider text-slate-500 px-3 mb-2">Painel de Controle</p>
+        
+        <button type="button" onclick="navigateTo('dashboard')" id="side-btn-dashboard" class="side-btn w-full flex items-center gap-3.5 px-4 py-3 rounded-xl text-sm font-bold bg-neon-cyan text-slate-950 shadow-[0_0_12px_rgba(0,240,255,0.4)] cursor-pointer">
+          <i class="fa-solid fa-chart-pie text-base w-6 text-center"></i> Dashboard
+        </button>
+        <button type="button" onclick="navigateTo('jogadores')" id="side-btn-jogadores" class="side-btn w-full flex items-center gap-3.5 px-4 py-3 rounded-xl text-sm font-bold text-slate-400 hover:bg-dark-800 hover:text-white cursor-pointer">
+          <i class="fa-solid fa-address-card text-base w-6 text-center"></i> Jogadores
+        </button>
+        <button type="button" onclick="navigateTo('partida')" id="side-btn-partida" class="side-btn w-full flex items-center gap-3.5 px-4 py-3 rounded-xl text-sm font-bold text-slate-400 hover:bg-dark-800 hover:text-white cursor-pointer">
+          <i class="fa-solid fa-futbol text-base w-6 text-center"></i> Partida
+        </button>
+        <button type="button" onclick="navigateTo('estatisticas')" id="side-btn-estatisticas" class="side-btn w-full flex items-center gap-3.5 px-4 py-3 rounded-xl text-sm font-bold text-slate-400 hover:bg-dark-800 hover:text-white cursor-pointer">
+          <i class="fa-solid fa-chart-column text-base w-6 text-center"></i> Estatísticas
+        </button>
+        <button type="button" onclick="navigateTo('historico')" id="side-btn-historico" class="side-btn w-full flex items-center gap-3.5 px-4 py-3 rounded-xl text-sm font-bold text-slate-400 hover:bg-dark-800 hover:text-white cursor-pointer">
+          <i class="fa-solid fa-clock-rotate-left text-base w-6 text-center"></i> Histórico
+        </button>
+        <button type="button" onclick="navigateTo('ranking')" id="side-btn-ranking" class="side-btn w-full flex items-center gap-3.5 px-4 py-3 rounded-xl text-sm font-bold text-slate-400 hover:bg-dark-800 hover:text-white cursor-pointer">
+          <i class="fa-solid fa-trophy text-base w-6 text-center"></i> Ranking
+        </button>
+        <button type="button" onclick="navigateTo('mensalidade')" id="side-btn-mensalidade" class="side-btn w-full flex items-center gap-3.5 px-4 py-3 rounded-xl text-sm font-bold text-slate-400 hover:bg-dark-800 hover:text-white cursor-pointer">
+          <i class="fa-solid fa-wallet text-base w-6 text-center"></i> Mensalidade
+        </button>
+        <button type="button" onclick="navigateTo('financeiro')" id="side-btn-financeiro" class="side-btn w-full flex items-center gap-3.5 px-4 py-3 rounded-xl text-sm font-bold text-slate-400 hover:bg-dark-800 hover:text-white cursor-pointer">
+          <i class="fa-solid fa-coins text-base w-6 text-center"></i> Financeiro
+        </button>
+        <button type="button" onclick="navigateTo('avisos')" id="side-btn-avisos" class="side-btn w-full flex items-center gap-3.5 px-4 py-3 rounded-xl text-sm font-bold text-slate-400 hover:bg-dark-800 hover:text-white cursor-pointer">
+          <i class="fa-solid fa-bullhorn text-base w-6 text-center"></i> Avisos
+        </button>
+        <button type="button" onclick="navigateTo('configuracao')" id="side-btn-configuracao" class="side-btn w-full flex items-center gap-3.5 px-4 py-3 rounded-xl text-sm font-bold text-slate-400 hover:bg-dark-800 hover:text-white cursor-pointer">
+          <i class="fa-solid fa-sliders text-base w-6 text-center"></i> Configurações
+        </button>
+      </div>
+
+      <div class="p-4 border-t border-white/10 text-center flex flex-col gap-1">
+        <span class="text-[10px] text-neon-green font-mono">Modo Local Ativo</span>
+        <button type="button" onclick="resetAllData()" class="text-[9px] text-slate-500 hover:text-neon-red underline font-mono cursor-pointer">Resetar Cache</button>
+      </div>
+    </aside>
+
+    <div id="sidebar-overlay" onclick="toggleSidebar()" class="fixed inset-0 bg-black/70 z-40 hidden md:hidden pointer-events-none"></div>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 p-4 md:p-6 overflow-y-auto custom-scrollbar" id="main-content">
+
+      <!-- 1. DASHBOARD -->
+      <section id="page-dashboard" class="page-content space-y-5">
+        <div>
+          <h1 class="text-xl font-black text-white uppercase tracking-wider">Dashboard Executivo</h1>
+          <p class="text-xs text-slate-400">Visão geral rápida e consolidada da organização.</p>
+        </div>
+
+        <div class="neon-card rounded-2xl p-4 space-y-3">
+          <div class="flex justify-between items-center border-b border-white/10 pb-2">
+            <h2 class="text-xs font-black text-white uppercase tracking-wider flex items-center gap-2">
+              <i class="fa-solid fa-wallet text-neon-cyan"></i> Balanço do Mês
+            </h2>
+          </div>
+
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-2.5">
+            <div class="bg-dark-950 p-3 rounded-xl border border-white/5">
+              <span class="text-[9px] font-black text-neon-green uppercase block">Mensalistas Pagos</span>
+              <p id="dash-paid-month" class="text-base font-black text-white">R$ 0,00</p>
+            </div>
+            <div class="bg-dark-950 p-3 rounded-xl border border-white/5">
+              <span class="text-[9px] font-black text-neon-orange uppercase block">Diaristas Pagos</span>
+              <p id="dash-diaristas-month" class="text-base font-black text-white">R$ 0,00</p>
+            </div>
+            <div class="bg-dark-950 p-3 rounded-xl border border-white/5">
+              <span class="text-[9px] font-black text-neon-red uppercase block">Despesas Mês</span>
+              <p id="dash-expenses" class="text-base font-black text-neon-red">R$ 0,00</p>
+            </div>
+            <div class="bg-dark-950 p-3 rounded-xl border border-white/5">
+              <span class="text-[9px] font-black text-neon-cyan uppercase block">Caixa Atual</span>
+              <p id="dash-year-balance" class="text-base font-black text-neon-cyan">R$ 0,00</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- CARD DE AVISOS NO DASHBOARD (ITEM 1) -->
+        <div class="neon-card p-4 rounded-2xl space-y-3">
+          <div class="flex justify-between items-center border-b border-white/10 pb-2">
+            <h3 class="text-xs font-bold text-white uppercase flex items-center gap-2">
+              <i class="fa-solid fa-bullhorn text-neon-orange"></i> Mural de Avisos
+            </h3>
+            <span onclick="navigateTo('avisos')" class="text-[10px] text-neon-cyan cursor-pointer font-bold">Ver Todos</span>
+          </div>
+          <div id="dash-announcements-card" class="space-y-2.5 text-xs max-h-60 overflow-y-auto custom-scrollbar"></div>
+        </div>
+      </section>
+
+      <!-- 2. GESTÃO DE JOGADORES (4 CARDS PADRONIZADOS - ITENS 2, 3 E 4) -->
+      <section id="page-jogadores" class="page-content space-y-4 hidden">
+        <div>
+          <h1 class="text-xl font-black text-white uppercase tracking-wider">Gestão de Jogadores</h1>
+          <p class="text-xs text-slate-400">Gerencie o elenco de atletas da organização.</p>
+        </div>
+
+        <!-- 4 CARDS UNIFORMES COM A MESMA LARGURA E ALTURA -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <!-- CARD TODOS -->
+          <div onclick="filterPlayersByCategory('todos')" class="neon-card p-3 rounded-2xl flex flex-col justify-between cursor-pointer border border-neon-cyan/40 bg-neon-cyan/5 hover:bg-neon-cyan/10 transition h-20">
+            <span class="text-neon-cyan font-black text-xs uppercase truncate">TODOS</span>
+            <span id="card-total-players" class="text-sm font-black text-white">0 jogadores</span>
+          </div>
+
+          <!-- CARD MENSALISTAS -->
+          <div onclick="filterPlayersByCategory('mensalista')" class="neon-card p-3 rounded-2xl flex flex-col justify-between cursor-pointer border border-neon-green/40 bg-neon-green/5 hover:bg-neon-green/10 transition h-20">
+            <span class="text-neon-green font-black text-xs uppercase truncate">MENSALISTAS</span>
+            <span id="card-mensalistas-count" class="text-sm font-black text-neon-green">0 jogadores</span>
+          </div>
+
+          <!-- CARD DIARISTAS -->
+          <div onclick="filterPlayersByCategory('diarista')" class="neon-card p-3 rounded-2xl flex flex-col justify-between cursor-pointer border border-neon-orange/40 bg-neon-orange/5 hover:bg-neon-orange/10 transition h-20">
+            <span class="text-neon-orange font-black text-xs uppercase truncate">DIARISTAS</span>
+            <span id="card-diaristas-count" class="text-sm font-black text-neon-orange">0 jogadores</span>
+          </div>
+
+          <!-- CARD NOVO JOGADOR -->
+          <div onclick="openPlayerModal()" class="neon-card p-3 rounded-2xl flex flex-col justify-between cursor-pointer border border-neon-purple/40 bg-neon-purple/10 hover:bg-neon-purple/20 transition h-20">
+            <div class="flex justify-between items-center text-neon-purple">
+              <span class="font-black text-xs uppercase">NOVO</span>
+              <i class="fa-solid fa-user-plus text-sm"></i>
+            </div>
+            <span class="text-[10px] font-bold text-slate-300">Adicionar Atleta</span>
+          </div>
+        </div>
+
+        <div class="flex gap-2">
+          <input type="text" id="player-search" oninput="renderPlayersList()" placeholder="Buscar por nome ou apelido..." class="flex-1 bg-dark-900 border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-neon-cyan">
+        </div>
+
+        <div id="players-list-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </section>
+
+      <!-- 3. PARTIDA (FUT5, FUT7, FUT11 E BOTÃO ALEATÓRIO - ITENS 5 A 15) -->
+      <section id="page-partida" class="page-content space-y-5 hidden">
+        <div>
+          <h1 class="text-xl font-black text-white uppercase tracking-wider">Criar / Gerenciar Partida</h1>
+          <p class="text-xs text-slate-400">Monte as partidas por posição ou sorteio aleatório.</p>
+        </div>
+
+        <div id="match-start-hero" class="neon-card p-8 rounded-2xl text-center space-y-4 flex flex-col items-center justify-center min-h-[250px]">
+          <div class="w-16 h-16 rounded-full bg-neon-green/10 border border-neon-green/30 text-neon-green flex items-center justify-center text-3xl">⚽</div>
+          <h2 class="text-lg font-bold text-white">Nenhuma Partida em Criação</h2>
+          <button type="button" onclick="startNewMatchCreation()" class="bg-dark-800 text-neon-green font-black py-3.5 px-6 rounded-2xl text-xs uppercase tracking-wider neon-btn-green shadow-xl flex items-center justify-center gap-2 cursor-pointer">
+            <i class="fa-solid fa-plus text-base"></i> CRIAR NOVA PARTIDA
+          </button>
+        </div>
+
+        <div id="match-creation-form" class="neon-card p-4 rounded-2xl space-y-4 hidden">
+          <div>
+            <label class="text-[10px] text-slate-400 uppercase font-bold mb-1 block">Formato do Jogo</label>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" onclick="selectMatchFormat('Fut5')" id="format-btn-Fut5" class="format-btn p-2.5 rounded-xl border border-neon-cyan bg-neon-cyan/10 text-neon-cyan font-bold text-xs cursor-pointer">Fut5</button>
+              <button type="button" onclick="selectMatchFormat('Fut7')" id="format-btn-Fut7" class="format-btn p-2.5 rounded-xl border border-white/10 bg-dark-950 text-slate-400 font-bold text-xs cursor-pointer">Fut7</button>
+              <button type="button" onclick="selectMatchFormat('Fut11')" id="format-btn-Fut11" class="format-btn p-2.5 rounded-xl border border-white/10 bg-dark-950 text-slate-400 font-bold text-xs cursor-pointer">Fut11</button>
+            </div>
+          </div>
+
+          <div>
+            <label class="text-[10px] text-slate-400 uppercase font-bold mb-1 block">Quantidade de Times</label>
+            <div id="format-cards-container" class="grid grid-cols-3 gap-2"></div>
+          </div>
+
+          <!-- CARDS DE POSIÇÃO DINÂMICOS POR FORMATO -->
+          <div>
+            <label class="text-[10px] text-slate-400 uppercase font-bold mb-1.5 block">Selecione por Posição</label>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2" id="position-cards-grid"></div>
+          </div>
+
+          <div class="pt-2 border-t border-white/10 space-y-3">
+            <div id="match-player-selector" class="space-y-2 max-h-60 overflow-y-auto custom-scrollbar"></div>
+
+            <div class="flex gap-2">
+              <button type="button" onclick="executeMatchDrawAndGoToStats()" class="flex-1 bg-dark-800 text-neon-green font-black py-3 rounded-xl text-xs uppercase tracking-wider neon-btn-green shadow-lg cursor-pointer flex items-center justify-center gap-2">
+                <i class="fa-solid fa-play"></i> CRIAR PARTIDA
+              </button>
+
+              <!-- BOTÃO ALEATÓRIO (ITEM 14 E 15) -->
+              <button type="button" onclick="executeRandomDraw()" class="bg-dark-800 text-neon-cyan border border-neon-cyan px-4 py-3 rounded-xl text-xs font-black uppercase hover:bg-neon-cyan/20 cursor-pointer flex items-center gap-1.5">
+                <i class="fa-solid fa-shuffle"></i> ALEATÓRIO
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. ESTATÍSTICAS (TIMES ENCOLHIDOS + TECLADO NUMÉRICO - ITENS 16 A 22) -->
+      <section id="page-estatisticas" class="page-content space-y-5 hidden">
+        <div class="flex justify-between items-center">
+          <h1 class="text-xl font-black text-white uppercase flex items-center gap-2">
+            <i class="fa-solid fa-arrow-left text-sm cursor-pointer" onclick="navigateTo('partida')"></i> ESTATÍSTICAS
+          </h1>
+          <span class="text-[10px] text-neon-cyan font-bold">
+            <i class="fa-solid fa-bolt"></i> Pontuação Automática
+          </span>
+        </div>
+
+        <div class="space-y-4">
+          <div class="space-y-1.5 neon-card p-3 rounded-2xl">
+            <label class="text-[10px] text-slate-400 font-bold uppercase block">Partida Em Andamento</label>
+            <select id="stat-match-selector" onchange="loadMatchForStats(this.value)" class="w-full bg-dark-950 text-neon-cyan font-bold border border-neon-cyan/50 p-2.5 rounded-xl text-xs focus:outline-none cursor-pointer">
+            </select>
+          </div>
+
+          <div id="match-teams-placement-container" class="space-y-3 border-t border-white/10 pt-3 hidden">
+            <h3 class="text-xs font-bold text-white uppercase flex items-center gap-1.5">
+              <i class="fa-solid fa-trophy text-neon-orange"></i> CLASSIFICAÇÃO DOS TIMES
+            </h3>
+            <div id="teams-placement-selectors" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs"></div>
+          </div>
+
+          <div id="stats-players-container" class="space-y-4 hidden">
+            <div id="stats-teams-accordion-list" class="space-y-3"></div>
+
+            <button type="button" onclick="finalizeMatchAndTransferToHistory()" class="w-full bg-dark-800 text-neon-green font-black py-3.5 rounded-2xl text-xs uppercase tracking-wider neon-btn-green shadow-lg cursor-pointer">
+              🏁 FINALIZAR PARTIDA
+            </button>
+          </div>
+
+          <div id="stats-empty-msg" class="py-8 text-center text-slate-500 text-xs italic">
+            Nenhuma partida em andamento para lançar estatísticas. Crie uma partida na aba "Partida".
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. HISTÓRICO (ITEM 25) -->
+      <section id="page-historico" class="page-content space-y-4 hidden">
+        <h1 class="text-xl font-black text-white uppercase tracking-wider">Histórico de Partidas Finalizadas</h1>
+        <div id="history-container" class="space-y-3"></div>
+      </section>
+
+      <!-- 6. RANKING (PÓDIO DESTACADO TOP 3 - ITENS 23 A 28) -->
+      <section id="page-ranking" class="page-content space-y-5 hidden">
+        <div>
+          <h1 class="text-xl font-black text-white uppercase tracking-wider">Ranking Geral dos Atletas</h1>
+          <p class="text-xs text-slate-400">Exclusivo de partidas finalizadas (Mensalistas).</p>
+        </div>
+
+        <div class="neon-card p-4 rounded-2xl space-y-4 border border-neon-cyan/40">
+          <div class="flex justify-between items-center border-b border-white/10 pb-2">
+            <span class="font-bold text-xs text-neon-cyan uppercase">🏆 Pódio Geral</span>
+            <button type="button" onclick="toggleRankingExpand()" id="btn-toggle-ranking" class="text-[10px] bg-dark-950 text-neon-cyan px-2.5 py-1 rounded-lg border border-white/10 font-bold hover:bg-neon-cyan/20 cursor-pointer">
+              Expandir ▾
+            </button>
+          </div>
+
+          <!-- PÓDIO (3º ESQUERDA, 1º CENTRO MAIOR, 2º DIREITA) -->
+          <div class="grid grid-cols-3 gap-2 items-end pt-2 pb-1 text-center" id="podium-top3-container">
+            <!-- 3º LUGAR -->
+            <div class="flex flex-col items-center gap-1">
+              <div class="w-14 h-14 rounded-full border-2 border-amber-600 shadow-[0_0_10px_#d97706] overflow-hidden bg-dark-950">
+                <img id="podium-img-3" src="" class="w-full h-full object-cover">
+              </div>
+              <span class="text-[10px] font-bold text-amber-500 uppercase block">3º Lugar</span>
+              <span id="podium-name-3" class="text-xs font-bold text-white truncate w-full">--</span>
+              <span id="podium-pts-3" class="text-[10px] font-black text-neon-cyan">0 pts</span>
+            </div>
+
+            <!-- 1º LUGAR (CENTRAL DESTAQUE) -->
+            <div class="flex flex-col items-center gap-1 -mt-4">
+              <div class="w-18 h-18 rounded-full border-2 border-neon-gold shadow-[0_0_15px_#ffd700] overflow-hidden bg-dark-950 relative">
+                <img id="podium-img-1" src="" class="w-full h-full object-cover">
+              </div>
+              <span class="text-xs font-black text-neon-gold uppercase block">1º Lugar 👑</span>
+              <span id="podium-name-1" class="text-xs font-black text-white truncate w-full">--</span>
+              <span id="podium-pts-1" class="text-xs font-black text-neon-cyan">0 pts</span>
+            </div>
+
+            <!-- 2º LUGAR -->
+            <div class="flex flex-col items-center gap-1">
+              <div class="w-14 h-14 rounded-full border-2 border-slate-300 shadow-[0_0_10px_#cbd5e1] overflow-hidden bg-dark-950">
+                <img id="podium-img-2" src="" class="w-full h-full object-cover">
+              </div>
+              <span class="text-[10px] font-bold text-slate-300 uppercase block">2º Lugar</span>
+              <span id="podium-name-2" class="text-xs font-bold text-white truncate w-full">--</span>
+              <span id="podium-pts-2" class="text-[10px] font-black text-neon-cyan">0 pts</span>
+            </div>
+          </div>
+
+          <div id="ranking-full-list" class="divide-y divide-white/5 text-xs hidden pt-2 border-t border-white/10"></div>
+        </div>
+      </section>
+
+      <!-- 7. MENSALIDADE (SIMPLIFICADA MENSALISTAS - ITENS 19 A 21) -->
+      <section id="page-mensalidade" class="page-content space-y-5 hidden">
+        <div>
+          <h1 class="text-xl font-black text-white uppercase tracking-wider">Controle de Mensalidades</h1>
+          <p class="text-xs text-slate-400">Controle individual dos mensalistas.</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div class="neon-card p-3.5 rounded-2xl border border-neon-green/40 bg-neon-green/5">
+            <span class="text-[10px] font-black text-neon-green uppercase block">RECEBIDO</span>
+            <p id="mens-sum-paid" class="text-lg font-black text-white">R$ 0,00</p>
+            <span id="mens-count-paid" class="text-[10px] text-slate-400 block mt-0.5">0 jogadores</span>
+          </div>
+
+          <div class="neon-card p-3.5 rounded-2xl border border-neon-red/40 bg-neon-red/5">
+            <span class="text-[10px] font-black text-neon-red uppercase block">PENDENTE</span>
+            <p id="mens-sum-pending" class="text-lg font-black text-neon-red">R$ 0,00</p>
+            <span id="mens-count-pending" class="text-[10px] text-slate-400 block mt-0.5">0 jogadores</span>
+          </div>
+        </div>
+
+        <div id="mensalidade-players-list" class="space-y-2.5"></div>
+      </section>
+
+      <!-- 8. FINANCEIRO GERAL & DESPESAS (ITENS 22 A 24, 29 A 33) -->
+      <section id="page-financeiro" class="page-content space-y-5 hidden">
+        <div class="flex justify-between items-center">
+          <div>
+            <h1 class="text-xl font-black text-white uppercase tracking-wider">Financeiro Geral</h1>
+            <p class="text-xs text-slate-400">Visão financeira e controle de caixa.</p>
+          </div>
+          <button type="button" onclick="openExpenseModal()" class="bg-dark-800 text-neon-red font-bold text-xs px-3.5 py-2 rounded-xl border border-neon-red/60 hover:bg-neon-red/20 transition flex items-center gap-1.5 cursor-pointer">
+            <i class="fa-solid fa-receipt"></i> NOVA DESPESA
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div class="neon-card p-3.5 rounded-2xl border border-white/10">
+            <span class="text-[9px] text-slate-400 font-black uppercase block">Mensalistas Pagos</span>
+            <p id="fin-mensalistas-paid" class="text-base font-black text-neon-green">R$ 0,00</p>
+          </div>
+
+          <div class="neon-card p-3.5 rounded-2xl border border-white/10">
+            <span class="text-[9px] text-slate-400 font-black uppercase block">Diaristas Pagos</span>
+            <p id="fin-diaristas-paid" class="text-base font-black text-neon-orange">R$ 0,00</p>
+          </div>
+
+          <div class="neon-card p-3.5 rounded-2xl border border-white/10">
+            <span class="text-[9px] text-slate-400 font-black uppercase block">Despesas Mês</span>
+            <p id="fin-expenses-month" class="text-base font-black text-neon-red">R$ 0,00</p>
+          </div>
+
+          <div class="neon-card p-3.5 rounded-2xl border border-neon-cyan/50 bg-neon-cyan/5">
+            <span class="text-[9px] text-neon-cyan font-black uppercase block">Caixa Atual</span>
+            <p id="fin-caixa-atual" class="text-base font-black text-neon-cyan">R$ 0,00</p>
+          </div>
+        </div>
+
+        <div class="neon-card p-4 rounded-2xl space-y-3">
+          <h3 class="font-bold text-xs text-white uppercase">Resumo Financeiro Anual</h3>
+          <div class="grid grid-cols-2 gap-3 text-xs">
+            <div class="bg-dark-950 p-3 rounded-xl border border-white/5">
+              <span class="text-slate-400 block font-bold">Total Recebido Ano</span>
+              <span id="fin-year-total-received" class="text-sm font-black text-white">R$ 0,00</span>
+            </div>
+            <div class="bg-dark-950 p-3 rounded-xl border border-white/5">
+              <span class="text-slate-400 block font-bold">Total Despesas Ano</span>
+              <span id="fin-year-total-expenses" class="text-sm font-black text-neon-red">R$ 0,00</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="neon-card p-4 rounded-2xl space-y-3">
+          <h3 class="font-bold text-xs text-white uppercase">Despesas Registradas</h3>
+          <div id="expenses-list-container" class="space-y-2 text-xs"></div>
+        </div>
+      </section>
+
+      <!-- 9. AVISOS DEDICADOS (ITEM 34) -->
+      <section id="page-avisos" class="page-content space-y-4 hidden">
+        <div class="flex justify-between items-center">
+          <h1 class="text-xl font-black text-white uppercase tracking-wider">Mural de Avisos</h1>
+          <button type="button" onclick="addAnnouncement()" class="bg-dark-800 text-neon-cyan font-bold text-xs px-3 py-2 rounded-xl neon-btn-cyan cursor-pointer">+ Novo Aviso</button>
+        </div>
+        <div id="announcements-container" class="space-y-3.5"></div>
+      </section>
+
+      <!-- 10. CONFIGURAÇÕES (ITENS 35 A 40) -->
+      <section id="page-configuracao" class="page-content space-y-5 hidden">
+        <h1 class="text-xl font-black text-white uppercase tracking-wider">Configurações do Sistema</h1>
+        
+        <div class="neon-card p-4 rounded-2xl space-y-4 max-w-xl text-xs">
+          <div class="space-y-3 border-b border-white/10 pb-4">
+            <h3 class="font-bold text-white uppercase text-xs flex items-center gap-2">
+              <i class="fa-solid fa-shield-halved text-neon-cyan"></i> Nomes Customizados dos Times
+            </h3>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="text-[10px] text-slate-400 font-bold uppercase">Time 1</label>
+                <input type="text" id="cfg-team-0" value="Brasil" class="w-full bg-dark-950 border border-white/10 p-2 rounded-xl text-white">
+              </div>
+              <div>
+                <label class="text-[10px] text-slate-400 font-bold uppercase">Time 2</label>
+                <input type="text" id="cfg-team-1" value="Portugal" class="w-full bg-dark-950 border border-white/10 p-2 rounded-xl text-white">
+              </div>
+              <div>
+                <label class="text-[10px] text-slate-400 font-bold uppercase">Time 3</label>
+                <input type="text" id="cfg-team-2" value="Japão" class="w-full bg-dark-950 border border-white/10 p-2 rounded-xl text-white">
+              </div>
+              <div>
+                <label class="text-[10px] text-slate-400 font-bold uppercase">Time 4</label>
+                <input type="text" id="cfg-team-3" value="Uruguai" class="w-full bg-dark-950 border border-white/10 p-2 rounded-xl text-white">
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-3 border-b border-white/10 pb-4">
+            <h3 class="font-bold text-white uppercase text-xs">Valores Padrão</h3>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="text-[10px] text-slate-400 font-bold uppercase">Mensalidade (R$)</label>
+                <input type="number" id="cfg-val-mensalista" value="60" class="w-full bg-dark-950 border border-white/10 p-2 rounded-xl text-white font-bold">
+              </div>
+              <div>
+                <label class="text-[10px] text-slate-400 font-bold uppercase">Diária (R$)</label>
+                <input type="number" id="cfg-val-diarista" value="20" class="w-full bg-dark-950 border border-white/10 p-2 rounded-xl text-white font-bold">
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-2 border-b border-white/10 pb-4">
+            <label class="font-bold text-white block">Logo da Organização</label>
+            <input type="file" accept="image/*" onchange="uploadRachaLogo(event)" class="bg-dark-950 border border-white/10 p-2 rounded-xl text-slate-400 w-full cursor-pointer">
+          </div>
+
+          <button type="button" onclick="saveSystemSettings()" class="w-full bg-dark-800 text-neon-green font-black py-3 rounded-xl text-xs uppercase tracking-wider neon-btn-green cursor-pointer">
+            💾 SALVAR CONFIGURAÇÕES
+          </button>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- MODAL JOGADOR -->
+  <div id="modal-player" class="fixed inset-0 bg-black/85 z-50 flex justify-center items-center p-4 hidden backdrop-blur-sm">
+    <div class="neon-card rounded-2xl w-full max-w-md p-5 space-y-4 max-h-[90vh] overflow-y-auto custom-scrollbar">
+      <div class="flex justify-between items-center border-b border-white/10 pb-3">
+        <h3 class="text-sm font-bold text-white uppercase tracking-wider" id="modal-player-title">Cadastrar Jogador</h3>
+        <button type="button" onclick="closePlayerModal()" class="text-slate-400 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+
+      <input type="hidden" id="f-player-id">
+
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="text-[10px] text-slate-400 uppercase font-bold">Nome Completo</label>
+          <input type="text" id="f-player-name" class="w-full bg-dark-950 border border-white/10 rounded-xl p-2.5 text-white focus:border-neon-cyan focus:outline-none">
+        </div>
+
+        <div>
+          <label class="text-[10px] text-slate-400 uppercase font-bold">Apelido</label>
+          <input type="text" id="f-player-nickname" class="w-full bg-dark-950 border border-white/10 rounded-xl p-2.5 text-white focus:border-neon-cyan focus:outline-none">
+        </div>
+
+        <div>
+          <label class="text-[10px] text-slate-400 uppercase font-bold">Posição</label>
+          <select id="f-player-position" class="w-full bg-dark-950 border border-white/10 rounded-xl p-2.5 text-white cursor-pointer">
+            <option value="goleiro">Goleiro</option>
+            <option value="zagueiro">Zagueiro</option>
+            <option value="lateral">Lateral</option>
+            <option value="volante">Volante</option>
+            <option value="meia">Meia</option>
+            <option value="atacante">Atacante</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 pt-1">
+          <div>
+            <label class="text-[10px] text-slate-400 uppercase font-bold block mb-1">Categoria</label>
+            <div class="flex items-center gap-2 bg-dark-950 p-2 rounded-xl border border-white/10">
+              <button type="button" onclick="toggleModalPowerCategory()" id="modal-power-btn" class="w-10 h-5 rounded-full p-0.5 bg-neon-green flex items-center transition cursor-pointer">
+                <div id="modal-power-circle" class="w-4 h-4 bg-dark-950 rounded-full transform translate-x-5 transition"></div>
+              </button>
+              <span id="modal-power-label" class="font-bold text-neon-green text-[10px]">Mensalista</span>
+            </div>
+          </div>
+
+          <div>
+            <label class="text-[10px] text-slate-400 uppercase font-bold">Valor (R$)</label>
+            <input type="number" id="f-player-value" value="60" class="w-full bg-dark-950 border border-white/10 rounded-xl p-2 text-white">
+          </div>
+        </div>
+      </div>
+
+      <div class="flex gap-2 pt-2 border-t border-white/10">
+        <button type="button" onclick="closePlayerModal()" class="flex-1 bg-dark-800 text-slate-300 font-bold py-2.5 rounded-xl cursor-pointer">Cancelar</button>
+        <button type="button" onclick="savePlayer()" class="flex-1 bg-dark-800 text-neon-green font-bold py-2.5 rounded-xl neon-btn-green cursor-pointer">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DESPESA (ITEM 29 E 30) -->
+  <div id="modal-add-expense" class="fixed inset-0 bg-black/85 z-50 flex justify-center items-center p-4 hidden backdrop-blur-sm">
+    <div class="neon-card rounded-2xl w-full max-w-md p-5 space-y-4">
+      <div class="flex justify-between items-center border-b border-white/10 pb-3">
+        <h3 class="text-sm font-bold text-white uppercase tracking-wider">Lançar Nova Despesa</h3>
+        <button type="button" onclick="closeExpenseModal()" class="text-slate-400 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="text-[10px] text-slate-400 uppercase font-bold">Categoria</label>
+          <select id="f-expense-category" class="w-full bg-dark-950 border border-white/10 rounded-xl p-2.5 text-white cursor-pointer">
+            <option value="Campo">Campo</option>
+            <option value="Árbitro">Árbitro</option>
+            <option value="Goleiro">Goleiro</option>
+            <option value="Material">Material</option>
+            <option value="Outros">Outros</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="text-[10px] text-slate-400 uppercase font-bold">Descrição</label>
+          <input type="text" id="f-expense-desc" placeholder="Ex: Pagamento do juiz da partida" class="w-full bg-dark-950 border border-white/10 rounded-xl p-2.5 text-white">
+        </div>
+
+        <div>
+          <label class="text-[10px] text-slate-400 uppercase font-bold">Valor (R$)</label>
+          <input type="number" id="f-expense-amount" value="50" class="w-full bg-dark-950 border border-white/10 rounded-xl p-2.5 text-white">
+        </div>
+      </div>
+
+      <div class="flex gap-2 pt-2 border-t border-white/10">
+        <button type="button" onclick="closeExpenseModal()" class="flex-1 bg-dark-800 text-slate-300 font-bold py-2.5 rounded-xl cursor-pointer">Cancelar</button>
+        <button type="button" onclick="saveExpense()" class="flex-1 bg-dark-800 text-neon-red font-bold py-2.5 rounded-xl border border-neon-red/50 cursor-pointer">Salvar Despesa</button>
+      </div>
+    </div>
+  </div>
+  </div>
+
+  <script>
+    const DEFAULT_PLAYER_PHOTO = 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120&auto=format&fit=crop&q=80';
+    const STORAGE_KEY = 'crmfut_local_state_v12';
+
+    function getPlayerPhoto(p) { return (p && p.photo && p.photo.trim() !== '') ? p.photo : DEFAULT_PLAYER_PHOTO; }
+    function getFirstName(fullName) { return (!fullName) ? '' : fullName.trim().split(' ')[0]; }
+
+    function getPositionBadgeStyle(pos) {
+      const p = (pos || '').toLowerCase();
+      if (p === 'goleiro') return 'text-amber-400 bg-amber-500/10 border border-amber-500/30';
+      if (p === 'lateral') return 'text-orange-400 bg-orange-500/10 border border-orange-500/30';
+      if (p === 'zagueiro') return 'text-red-400 bg-red-500/10 border border-red-500/30';
+      if (p === 'volante') return 'text-emerald-500 bg-emerald-950 border border-emerald-800';
+      if (p === 'meia') return 'text-emerald-400 bg-emerald-500/10 border border-emerald-500/30';
+      if (p === 'atacante') return 'text-blue-400 bg-blue-500/10 border border-blue-500/30';
+      return 'text-slate-300 bg-slate-800 border border-white/10';
+    }
+
+    function capitalizeName(str) {
+      if (!str) return '';
+      return str.toLowerCase().split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+    }
+
+    function sortByNameAlphabetical(list) {
+      if (!Array.isArray(list)) return [];
+      return [...list].sort((a, b) => (a.name || '').localeCompare(b.name || '', 'pt-BR', { sensitivity: 'base' }));
+    }
+
+    function formatBRL(val) {
+      const num = parseFloat(val) || 0;
+      return `R$ ${num.toFixed(2).replace('.', ',')}`;
+    }
+
+    function getPlacementPoints(place) {
+      const p = parseInt(place);
+      if (p === 1) return 3;
+      if (p === 2) return 2;
+      if (p === 3) return 1;
+      return 0;
+    }
+
+    const defaultInitialState = {
+      isLoggedIn: false,
+      tenantId: null,
+      saasPlan: 'free',
+      role: 'ADM',
+      currentFormat: 'Fut5',
+      currentTeamCount: 2,
+      selectedPlayerIds: [],
+      formedTeams: [],
+      currentActiveMatchStats: null,
+      customTeamNames: ['Brasil', 'Portugal', 'Japão', 'Uruguai'],
+      teamColors: ['#ff0055', '#00f0ff', '#ff9900', '#00ff88'],
+      teamCollapsedState: {},
+      modalCategory: 'mensalista',
+      selectedMonth: 'Agosto',
+      monthlyPaymentsByMonth: { 'Agosto': {} },
+      expensesList: [],
+      announcements: [
+        { id: '1', title: 'Pagamento de Mensalidades Atrasado', content: 'Favor realizar a quitação até o dia 15.', type: 'GRAVE' },
+        { id: '2', title: 'Novo Horário do Racha', content: 'A pelada começará pontualmente às 20:30.', type: 'IMPORTANTE' }
+      ],
+      players: [
+        { id: '1', name: 'André Silva', nickname: 'Lima', position: 'atacante', category: 'mensalista', value: 60, matches: 0, goals: 0, assists: 0, yellowCards: 0, blueCards: 0, redCards: 0 },
+        { id: '2', name: 'Jonathan Calleri', nickname: 'J.', position: 'atacante', category: 'diarista', value: 20, matches: 0, goals: 0, assists: 0, yellowCards: 0, blueCards: 0, redCards: 0 },
+        { id: '3', name: 'Diego Costa', nickname: 'Trator', position: 'meia', category: 'mensalista', value: 60, matches: 0, goals: 0, assists: 0, yellowCards: 0, blueCards: 0, redCards: 0 },
+        { id: '4', name: 'Filipe Luís', nickname: 'Tático', position: 'zagueiro', category: 'mensalista', value: 60, matches: 0, goals: 0, assists: 0, yellowCards: 0, blueCards: 0, redCards: 0 },
+        { id: '5', name: 'Gabriel Barbosa', nickname: 'Gabigol', position: 'zagueiro', category: 'diarista', value: 20, matches: 0, goals: 0, assists: 0, yellowCards: 0, blueCards: 0, redCards: 0 },
+        { id: '6', name: 'Pedro Geromel', nickname: 'Mestre', position: 'goleiro', category: 'diarista', value: 20, matches: 0, goals: 0, assists: 0, yellowCards: 0, blueCards: 0, redCards: 0 }
+      ],
+      history: []
+    };
+
+    function loadFromLocalStorage() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) return JSON.parse(saved);
+      } catch(e) {}
+      return JSON.parse(JSON.stringify(defaultInitialState));
+    }
+
+    let state = loadFromLocalStorage();
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch(e) {}
+    }
+
+    function resetAllData() {
+      if (confirm('Deseja limpar o cache?')) {
+        try { localStorage.removeItem(STORAGE_KEY); } catch(e){}
+        location.reload();
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      checkLoginStatus();
+      try { renderAnnouncements(); } catch(e){}
+      try { renderPlayersList(); } catch(e){}
+      try { renderRankings(); } catch(e){}
+      try { renderMensalidades(); } catch(e){}
+      try { renderFinanceiro(); } catch(e){}
+    });
+
+    // SAAS LOGIN & MOCK BACKEND
+    function loginSaaS() {
+      const email = document.getElementById('saas-email').value;
+      if(email) {
+        state.tenantId = email;
+        state.isLoggedIn = true;
+        saveState();
+        checkLoginStatus();
+      } else {
+        alert("Digite um email para entrar!");
+      }
+    }
+    function registerSaaS(plan) {
+      alert("Redirecionando para checkout do plano: " + plan + "...\n(Mockado para simulação)");
+      state.tenantId = 'novo_usuario_' + Date.now();
+      state.isLoggedIn = true;
+      state.saasPlan = plan;
+      saveState();
+      checkLoginStatus();
+    }
+    function showPlans() {
+      document.getElementById('saas-wrapper').classList.add('hidden');
+      document.getElementById('saas-plans').classList.remove('hidden');
+    }
+    function hidePlans() {
+      document.getElementById('saas-wrapper').classList.remove('hidden');
+      document.getElementById('saas-plans').classList.add('hidden');
+    }
+    function checkLoginStatus() {
+      if(state.isLoggedIn) {
+        document.getElementById('saas-wrapper').classList.add('hidden');
+        document.getElementById('saas-plans').classList.add('hidden');
+        document.getElementById('app-wrapper').classList.remove('hidden');
+        document.getElementById('app-wrapper').classList.add('flex');
+      } else {
+        document.getElementById('saas-wrapper').classList.remove('hidden');
+        document.getElementById('app-wrapper').classList.add('hidden');
+        document.getElementById('app-wrapper').classList.remove('flex');
+      }
+    }
+    function logoutSaaS() {
+      state.isLoggedIn = false;
+      saveState();
+      checkLoginStatus();
+    }
+
+    // ROLAGEM SUAVE NO MENU (ITEM 2)
+    function navigateTo(pageId) {
+      document.querySelectorAll('.page-content').forEach(p => p.classList.add('hidden'));
+      const targetPage = document.getElementById('page-' + pageId);
+      if (targetPage) targetPage.classList.remove('hidden');
+
+      document.querySelectorAll('.side-btn').forEach(b => {
+        b.className = 'side-btn w-full flex items-center gap-3.5 px-4 py-3 rounded-xl text-sm font-bold text-slate-400 hover:bg-dark-800 hover:text-white transition cursor-pointer';
+      });
+
+      const activeBtn = document.getElementById('side-btn-' + pageId);
+      if (activeBtn) activeBtn.className = 'side-btn w-full flex items-center gap-3.5 px-4 py-3 rounded-xl text-sm font-bold bg-neon-cyan text-slate-950 shadow-[0_0_12px_rgba(0,240,255,0.4)] transition cursor-pointer';
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      const mainContent = document.getElementById('main-content');
+      if (mainContent) mainContent.scrollTop = 0;
+
+      if (pageId === 'estatisticas') renderStatsMatchSelector();
+      if (pageId === 'financeiro') renderFinanceiro();
+
+      if (window.innerWidth < 768) {
+        const sb = document.getElementById('sidebar');
+        if (sb && !sb.classList.contains('-translate-x-full')) toggleSidebar();
+      }
+    }
+
+    function toggleSidebar() {
+      const sb = document.getElementById('sidebar');
+      const overlay = document.getElementById('sidebar-overlay');
+      if (!sb || !overlay) return;
+
+      const isHidden = sb.classList.contains('-translate-x-full');
+      if (isHidden) {
+        sb.classList.remove('-translate-x-full');
+        overlay.classList.remove('hidden');
+        overlay.classList.remove('pointer-events-none');
+      } else {
+        sb.classList.add('-translate-x-full');
+        overlay.classList.add('hidden');
+        overlay.classList.add('pointer-events-none');
+      }
+    }
+
+    function toggleRole() {
+      state.role = state.role === 'ADM' ? 'ASSISTENTE' : 'ADM';
+      document.getElementById('current-role-label').innerText = `Perfil: ${state.role}`;
+    }
+
+    // AVISOS DEDICADOS E DASHBOARD (ITEM 1 E 34)
+    function renderAnnouncements() {
+      const dashBox = document.getElementById('dash-announcements-card');
+      const pageBox = document.getElementById('announcements-container');
+
+      const html = state.announcements.map(a => {
+        let borderStyle = 'border-neon-green/40';
+        let badgeStyle = 'bg-neon-green/20 text-neon-green';
+
+        if (a.type === 'GRAVE') {
+          borderStyle = 'animate-siren-grave';
+          badgeStyle = 'bg-neon-red/30 text-neon-red border border-neon-red/50';
+        } else if (a.type === 'IMPORTANTE') {
+          borderStyle = 'animate-glow-importante';
+          badgeStyle = 'bg-neon-orange/20 text-neon-orange';
+        }
+
+        return `
+          <div class="neon-card p-3.5 rounded-2xl border space-y-1.5 ${borderStyle}">
+            <div class="flex justify-between items-center">
+              <span class="text-[9px] font-black uppercase px-2 py-0.5 rounded ${badgeStyle}">${a.type}</span>
+              <span class="text-[10px] text-slate-400">Organização</span>
+            </div>
+            <h4 class="font-black text-xs text-white">${a.title}</h4>
+            <p class="text-xs text-slate-300 leading-relaxed">${a.content}</p>
+          </div>
+        `;
+      }).join('');
+
+      if (dashBox) dashBox.innerHTML = html || '<p class="text-slate-500 italic text-center">Nenhum aviso ativo.</p>';
+      if (pageBox) pageBox.innerHTML = html || '<p class="text-slate-500 italic text-center">Nenhum aviso ativo.</p>';
+    }
+
+    function addAnnouncement() {
+      const title = prompt('Título do aviso:');
+      const content = prompt('Conteúdo:');
+      const type = prompt('Tipo (GRAVE / IMPORTANTE / NORMAL):', 'NORMAL') || 'NORMAL';
+      if (title && content) {
+        state.announcements.unshift({ id: Date.now().toString(), title, content, type: type.toUpperCase() });
+        saveState();
+        renderAnnouncements();
+      }
+    }
+
+    // JOGADORES - 4 CARDS NO TOPO (ITENS 2 E 3)
+    function renderPlayersList() {
+      const container = document.getElementById('players-list-grid');
+      const cardTotal = document.getElementById('card-total-players');
+      const cardMens = document.getElementById('card-mensalistas-count');
+      const cardDiar = document.getElementById('card-diaristas-count');
+
+      const totalCount = state.players.length;
+      const mensalistasCount = state.players.filter(p => p.category === 'mensalista').length;
+      const diaristasCount = state.players.filter(p => p.category === 'diarista').length;
+
+      if (cardTotal) cardTotal.innerText = `${totalCount} jogadores`;
+      if (cardMens) cardMens.innerText = `${mensalistasCount} jogadores`;
+      if (cardDiar) cardDiar.innerText = `${diaristasCount} jogadores`;
+
+      if (!container) return;
+
+      const query = (document.getElementById('player-search')?.value || '').toLowerCase();
+      const filter = state.currentFilterCategory || 'todos';
+
+      const filtered = state.players
+        .filter(p => p.name.toLowerCase().includes(query) || p.nickname.toLowerCase().includes(query))
+        .filter(p => filter === 'todos' || p.category === filter);
+
+      const sortedList = sortByNameAlphabetical(filtered);
+
+      container.innerHTML = sortedList.map(p => {
+        const isMensalista = p.category === 'mensalista';
+
+        return `
+          <div class="neon-card p-3.5 rounded-2xl flex justify-between items-center transition border border-white/5">
+            <div onclick="openPlayerModal('${p.id}')" class="flex items-center gap-3 cursor-pointer flex-1">
+              <div class="w-11 h-11 rounded-full bg-dark-800 text-neon-cyan font-bold flex items-center justify-center text-xs border border-white/10 overflow-hidden shadow-md">
+                <img src="${getPlayerPhoto(p)}" class="w-full h-full object-cover">
+              </div>
+              <div>
+                <p class="font-bold text-xs text-white">${p.name} <span class="text-slate-400 font-normal">(${p.nickname})</span></p>
+                <div class="flex items-center gap-1.5 mt-1">
+                  <span class="text-[9px] px-1.5 py-0.5 rounded font-black border ${getPositionBadgeStyle(p.position)}">${p.position.toUpperCase()}</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+              <button type="button" onclick="toggleCardCategoryPower('${p.id}')" class="flex items-center gap-1.5 bg-dark-950 px-2 py-1 rounded-xl border border-white/10 cursor-pointer">
+                <div class="w-9 h-5 rounded-full p-0.5 ${isMensalista ? 'bg-neon-green' : 'bg-neon-orange'} flex items-center transition duration-200">
+                  <div class="w-4 h-4 bg-dark-950 rounded-full transform ${isMensalista ? 'translate-x-4' : 'translate-x-0'} transition"></div>
+                </div>
+                <span class="text-[9px] font-bold ${isMensalista ? 'text-neon-green' : 'text-neon-orange'} uppercase">${p.category}</span>
+              </button>
+
+              <span class="text-xs font-bold text-white min-w-[55px] text-right">${formatBRL(p.value)}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function filterPlayersByCategory(cat) {
+      state.currentFilterCategory = cat;
+      renderPlayersList();
+    }
+
+    function toggleCardCategoryPower(playerId) {
+      const p = state.players.find(x => x.id === playerId);
+      if (p) {
+        p.category = p.category === 'mensalista' ? 'diarista' : 'mensalista';
+        p.value = p.category === 'mensalista' ? (state.defaultMensalistaVal || 60) : (state.defaultDiaristaVal || 20);
+        saveState();
+        renderPlayersList();
+        renderMensalidades();
+        renderFinanceiro();
+      }
+    }
+
+    function toggleModalPowerCategory() {
+      state.modalCategory = state.modalCategory === 'mensalista' ? 'diarista' : 'mensalista';
+      updateModalPowerUI();
+      const valInput = document.getElementById('f-player-value');
+      if (valInput) valInput.value = state.modalCategory === 'mensalista' ? (state.defaultMensalistaVal || 60) : (state.defaultDiaristaVal || 20);
+    }
+
+    function updateModalPowerUI() {
+      const btn = document.getElementById('modal-power-btn');
+      const circle = document.getElementById('modal-power-circle');
+      const label = document.getElementById('modal-power-label');
+
+      if (state.modalCategory === 'mensalista') {
+        btn.className = 'w-10 h-5 rounded-full p-0.5 bg-neon-green flex items-center transition duration-200 cursor-pointer';
+        circle.className = 'w-4 h-4 bg-dark-950 rounded-full transform translate-x-5 transition';
+        label.className = 'font-bold text-neon-green text-[10px]';
+        label.innerText = 'Mensalista';
+      } else {
+        btn.className = 'w-10 h-5 rounded-full p-0.5 bg-neon-orange flex items-center transition duration-200 cursor-pointer';
+        circle.className = 'w-4 h-4 bg-dark-950 rounded-full transform translate-x-0 transition';
+        label.className = 'font-bold text-neon-orange text-[10px]';
+        label.innerText = 'Diarista';
+      }
+    }
+
+    function openPlayerModal(playerId = null) {
+      document.getElementById('f-player-id').value = playerId || '';
+      if (playerId) {
+        const p = state.players.find(x => x.id === playerId);
+        if (p) {
+          document.getElementById('modal-player-title').innerText = 'Editar Jogador';
+          document.getElementById('f-player-name').value = p.name;
+          document.getElementById('f-player-nickname').value = p.nickname;
+          document.getElementById('f-player-position').value = p.position;
+          document.getElementById('f-player-value').value = p.value;
+          state.modalCategory = p.category;
+        }
+      } else {
+        document.getElementById('modal-player-title').innerText = 'Cadastrar Jogador';
+        document.getElementById('f-player-name').value = '';
+        document.getElementById('f-player-nickname').value = '';
+        document.getElementById('f-player-position').value = 'goleiro';
+        document.getElementById('f-player-value').value = state.defaultMensalistaVal || 60;
+        state.modalCategory = 'mensalista';
+      }
+      updateModalPowerUI();
+      document.getElementById('modal-player').classList.remove('hidden');
+    }
+
+    function closePlayerModal() { document.getElementById('modal-player').classList.add('hidden'); }
+
+    function savePlayer() {
+      const id = document.getElementById('f-player-id').value;
+      const rawName = document.getElementById('f-player-name').value;
+      if (!rawName) return alert('Informe o nome.');
+
+      const name = capitalizeName(rawName);
+      const nickname = capitalizeName(document.getElementById('f-player-nickname').value || 'Atleta');
+
+      if (id) {
+        const p = state.players.find(x => x.id === id);
+        if (p) {
+          p.name = name;
+          p.nickname = nickname;
+          p.position = document.getElementById('f-player-position').value;
+          p.category = state.modalCategory;
+          p.value = parseFloat(document.getElementById('f-player-value').value) || 60;
+        }
+      } else {
+        state.players.push({
+          id: Date.now().toString(),
+          name, nickname,
+          position: document.getElementById('f-player-position').value,
+          category: state.modalCategory,
+          value: parseFloat(document.getElementById('f-player-value').value) || 60,
+          matches: 0, goals: 0, assists: 0, yellowCards: 0, blueCards: 0, redCards: 0
+        });
+      }
+
+      saveState();
+      closePlayerModal();
+      renderPlayersList();
+      renderMensalidades();
+    }
+
+    // MONTAGEM DE PARTIDAS (FUT5, FUT7, FUT11 E REGRA DE POSIÇÕES - ITENS 5 A 15)
+    function startNewMatchCreation() {
+      document.getElementById('match-start-hero')?.classList.add('hidden');
+      document.getElementById('match-creation-form')?.classList.remove('hidden');
+      selectMatchFormat(state.currentFormat || 'Fut5');
+    }
+
+    function selectMatchFormat(fmt) {
+      state.currentFormat = fmt;
+      document.querySelectorAll('.format-btn').forEach(b => b.className = 'format-btn p-2.5 rounded-xl border border-white/10 bg-dark-950 text-slate-400 font-bold text-xs cursor-pointer');
+      const activeBtn = document.getElementById('format-btn-' + fmt);
+      if (activeBtn) activeBtn.className = 'format-btn p-2.5 rounded-xl border border-neon-cyan bg-neon-cyan/10 text-neon-cyan font-bold text-xs cursor-pointer';
+
+      renderTeamCountOptions();
+      renderPositionCardsGrid();
+      renderMatchPlayerSelector();
+    }
+
+    function renderTeamCountOptions() {
+      const container = document.getElementById('format-cards-container');
+      if (!container) return;
+
+      const fmt = state.currentFormat;
+      let options = [2, 3, 4];
+      if (fmt === 'Fut11') options = [2];
+
+      container.innerHTML = options.map(count => {
+        const isSelected = state.currentTeamCount === count;
+        return `
+          <button type="button" onclick="selectTeamCount(${count})" class="p-2.5 rounded-xl border font-bold text-xs cursor-pointer ${isSelected ? 'border-neon-green bg-neon-green/10 text-neon-green' : 'border-white/10 bg-dark-950 text-slate-400'}">
+            ${count} Times
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectTeamCount(count) {
+      state.currentTeamCount = count;
+      renderTeamCountOptions();
+      renderMatchPlayerSelector();
+    }
+
+    function getActivePositionsForFormat() {
+      const fmt = state.currentFormat;
+      if (fmt === 'Fut5') return ['goleiro', 'zagueiro', 'atacante'];
+      if (fmt === 'Fut7') return ['goleiro', 'zagueiro', 'meia', 'atacante'];
+      return ['goleiro', 'zagueiro', 'lateral', 'volante', 'meia', 'atacante'];
+    }
+
+    function renderPositionCardsGrid() {
+      const container = document.getElementById('position-cards-grid');
+      if (!container) return;
+
+      const activePositions = getActivePositionsForFormat();
+      const posNames = { goleiro: 'GOLEIROS', zagueiro: 'ZAGUEIROS', lateral: 'LATERAIS', volante: 'VOLANTES', meia: 'MEIAS', atacante: 'ATACANTES' };
+      const posColors = { goleiro: 'amber-400', zagueiro: 'red-400', lateral: 'orange-400', volante: 'emerald-500', meia: 'emerald-400', atacante: 'blue-400' };
+
+      container.innerHTML = activePositions.map(pos => {
+        const count = state.players.filter(p => p.position.toLowerCase() === pos).length;
+        const color = posColors[pos] || 'white';
+        return `
+          <button type="button" onclick="filterMatchPosition('${pos}')" class="p-2.5 rounded-xl border border-white/10 bg-dark-950 text-${color} font-bold text-xs flex justify-between items-center cursor-pointer">
+            <span>${posNames[pos]}</span>
+            <span class="text-[10px] bg-dark-900 px-2 py-0.5 rounded-full text-white">${count}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function filterMatchPosition(pos) {
+      state.activeMatchPositionFilter = pos;
+      renderMatchPlayerSelector();
+    }
+
+    function renderMatchPlayerSelector() {
+      const container = document.getElementById('match-player-selector');
+      if (!container) return;
+
+      const activePositions = getActivePositionsForFormat();
+      const posFilter = state.activeMatchPositionFilter || activePositions[0];
+
+      const filteredByPos = state.players
+        .filter(p => activePositions.includes(p.position.toLowerCase()))
+        .filter(p => p.position.toLowerCase() === posFilter);
+
+      const sorted = sortByNameAlphabetical(filteredByPos);
+
+      container.innerHTML = sorted.map(p => {
+        const isSelected = state.selectedPlayerIds.includes(p.id);
+        const isDiarista = p.category === 'diarista';
+
+        return `
+          <div onclick="togglePlayerMatchSelection('${p.id}')" class="p-2.5 rounded-xl border flex justify-between items-center cursor-pointer text-xs transition ${isSelected ? 'border-neon-cyan bg-neon-cyan/10 text-white' : 'border-white/5 bg-dark-950 text-slate-400'}">
+            <div class="flex items-center gap-2.5">
+              <img src="${getPlayerPhoto(p)}" class="w-8 h-8 rounded-full object-cover">
+              <div>
+                <div class="flex items-center gap-1.5">
+                  <span class="font-bold text-white">${getFirstName(p.name)}</span>
+                  ${isDiarista ? `<span class="text-[10px] font-bold text-neon-orange">• Diarista</span>` : ''}
+                </div>
+                ${isDiarista ? `<span class="text-[10px] text-neon-green font-bold block">R$ ${p.value.toFixed(2).replace('.', ',')}</span>` : ''}
+              </div>
+            </div>
+            <i class="fa-solid fa-check-circle text-sm ${isSelected ? 'text-neon-cyan' : 'text-slate-700'}"></i>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function togglePlayerMatchSelection(id) {
+      const idx = state.selectedPlayerIds.indexOf(id);
+      if (idx > -1) state.selectedPlayerIds.splice(idx, 1);
+      else state.selectedPlayerIds.push(id);
+      renderMatchPlayerSelector();
+    }
+
+    // BOTÃO ALEATÓRIO COM DISTRIBUIÇÃO POR POSIÇÃO (ITEM 14 E 15)
+    function executeRandomDraw() {
+      const activePlayers = state.players.filter(p => state.selectedPlayerIds.includes(p.id));
+      if (activePlayers.length === 0) return alert('Selecione pelo menos alguns jogadores.');
+
+      state.formedTeams = Array.from({ length: state.currentTeamCount }, (_, idx) => ({
+        name: state.customTeamNames[idx] || `Time ${idx + 1}`,
+        color: state.teamColors[idx] || '#ff0055',
+        players: []
+      }));
+
+      const activePositions = getActivePositionsForFormat();
+
+      activePositions.forEach(pos => {
+        const posPlayers = activePlayers.filter(p => p.position.toLowerCase() === pos);
+        const shuffle = arr => arr.sort(() => Math.random() - 0.5);
+        shuffle(posPlayers);
+
+        posPlayers.forEach((p, i) => {
+          state.formedTeams[i % state.currentTeamCount].players.push(p);
+        });
+      });
+
+      state.currentActiveMatchStats = { placements: {}, stats: {} };
+      state.formedTeams.forEach((_, idx) => state.currentActiveMatchStats.placements[idx + 1] = idx);
+
+      saveState();
+      navigateTo('estatisticas');
+    }
+
+    function executeMatchDrawAndGoToStats() {
+      executeRandomDraw();
+    }
+
+    // ESTATÍSTICAS DOS JOGADORES (MODELO COMPACTO MOBILE)
+    function renderStatsMatchSelector() {
+      const selector = document.getElementById('stat-match-selector');
+      const emptyMsg = document.getElementById('stats-empty-msg');
+      const placementBox = document.getElementById('match-teams-placement-container');
+      const playersBox = document.getElementById('stats-players-container');
+
+      if (!selector) return;
+
+      if (state.formedTeams && state.formedTeams.length > 0) {
+        selector.innerHTML = `<option value="active_match">Partida Em Andamento (${state.currentFormat})</option>`;
+        if (emptyMsg) emptyMsg.classList.add('hidden');
+        if (placementBox) placementBox.classList.remove('hidden');
+        if (playersBox) playersBox.classList.remove('hidden');
+
+        loadMatchForStats('active_match');
+      } else {
+        selector.innerHTML = `<option value="">Nenhuma partida em andamento disponível</option>`;
+        if (emptyMsg) emptyMsg.classList.remove('hidden');
+        if (placementBox) placementBox.classList.add('hidden');
+        if (playersBox) playersBox.classList.add('hidden');
+      }
+    }
+
+    function loadMatchForStats(matchVal) {
+      if (!matchVal || !state.formedTeams.length) return;
+
+      const placementDiv = document.getElementById('teams-placement-selectors');
+      if (placementDiv) {
+        placementDiv.innerHTML = Array.from({ length: state.formedTeams.length }, (_, k) => k + 1).map(placeNum => {
+          const selectedTeamIdx = state.currentActiveMatchStats.placements[placeNum] ?? (placeNum - 1);
+          const medal = placeNum === 1 ? '🥇' : placeNum === 2 ? '🥈' : '🥉';
+
+          return `
+            <div class="bg-dark-950 p-3 rounded-xl border border-white/5 flex justify-between items-center gap-2">
+              <span class="font-black text-white text-xs">${medal} ${placeNum}º LUGAR</span>
+              <select onchange="assignTeamToPlacement(${placeNum}, this.value)" class="bg-dark-900 text-neon-cyan font-bold border border-white/10 p-2 rounded-lg text-xs">
+                ${state.formedTeams.map((t, tIdx) => `
+                  <option value="${tIdx}" ${selectedTeamIdx == tIdx ? 'selected' : ''}>${t.name}</option>
+                `).join('')}
+              </select>
+            </div>
+          `;
+        }).join('');
+      }
+
+      renderStatsTeamsAccordion();
+    }
+
+    function assignTeamToPlacement(targetPlaceNum, newTeamIdxVal) {
+      state.currentActiveMatchStats.placements[targetPlaceNum] = parseInt(newTeamIdxVal);
+      saveState();
+      loadMatchForStats('active_match');
+    }
+
+    function toggleTeamAccordionStats(teamIdx) {
+      if (!state.teamCollapsedState) state.teamCollapsedState = {};
+      state.teamCollapsedState[teamIdx] = !state.teamCollapsedState[teamIdx];
+      renderStatsTeamsAccordion();
+    }
+
+    function calculatePlayerPoints(pId, placementPts) {
+      const st = state.currentActiveMatchStats?.stats[pId] || { goals: 0, assists: 0, yellow: 0, blue: 0, red: 0 };
+      const goalsPts = (st.goals || 0) * 1;
+      const assistsPts = (st.assists || 0) * 1;
+      const cardsDeduction = ((st.yellow || 0) + (st.blue || 0) + (st.red || 0)) * 1;
+      return placementPts + goalsPts + assistsPts - cardsDeduction;
+    }
+
+    function renderStatsTeamsAccordion() {
+      const container = document.getElementById('stats-teams-accordion-list');
+      if (!container) return;
+
+      container.innerHTML = state.formedTeams.map((t, tIdx) => {
+        const isExpanded = state.teamCollapsedState[tIdx] === true;
+
+        let placementNum = 1;
+        for (let pNum in state.currentActiveMatchStats?.placements) {
+          if (state.currentActiveMatchStats.placements[pNum] == tIdx) {
+            placementNum = parseInt(pNum);
+            break;
+          }
+        }
+        const placementPts = getPlacementPoints(placementNum);
+
+        let teamGols = 0;
+        let teamAssists = 0;
+        let teamYellow = 0;
+        let teamBlue = 0;
+        let teamRed = 0;
+        let teamTotalPts = 0;
+
+        t.players.forEach(p => {
+          const st = state.currentActiveMatchStats?.stats[p.id] || { goals: 0, assists: 0, yellow: 0, blue: 0, red: 0 };
+          teamGols += (st.goals || 0);
+          teamAssists += (st.assists || 0);
+          teamYellow += (st.yellow || 0);
+          teamBlue += (st.blue || 0);
+          teamRed += (st.red || 0);
+          teamTotalPts += calculatePlayerPoints(p.id, placementPts);
+        });
+
+        return `
+          <div class="neon-card rounded-2xl overflow-hidden border border-neon-cyan/30 shadow-2xl">
+            <div onclick="toggleTeamAccordionStats(${tIdx})" class="bg-dark-900/90 p-3.5 flex justify-between items-center cursor-pointer border-b border-white/10 hover:bg-white/5 transition">
+              <div class="flex items-center gap-2.5">
+                <div class="w-3.5 h-3.5 rounded-full bg-neon-red shadow-[0_0_10px_#ff0055]"></div>
+                <span class="font-black text-white text-xs md:text-sm uppercase tracking-wider">${t.name}</span>
+              </div>
+
+              <div class="flex items-center gap-3">
+                <button type="button" class="bg-dark-950 border border-white/10 text-slate-300 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-2">
+                  <span>${t.players.length} jogadores</span>
+                  <i class="fa-solid ${isExpanded ? 'fa-chevron-up' : 'fa-chevron-down'} text-neon-cyan text-[10px]"></i>
+                </button>
+              </div>
+            </div>
+
+            <div class="${!isExpanded ? 'hidden' : 'p-3 space-y-3 bg-[#070710]'}">
+              ${sortByNameAlphabetical(t.players).map(p => {
+                const st = state.currentActiveMatchStats?.stats[p.id] || { goals: 0, assists: 0, yellow: 0, blue: 0, red: 0 };
+                const isMensalista = p.category === 'mensalista';
+                const totalPts = calculatePlayerPoints(p.id, placementPts);
+
+                return `
+                  <div class="bg-[#0b0b14] p-3 rounded-2xl border border-white/5 grid grid-cols-1 md:grid-cols-[1.5fr_repeat(5,1fr)_80px] gap-3 items-center text-xs">
+                    <div class="flex items-center gap-3">
+                      <div class="w-11 h-11 rounded-full border-2 border-neon-red overflow-hidden flex-shrink-0 bg-dark-800 shadow-md">
+                        <img src="${getPlayerPhoto(p)}" class="w-full h-full object-cover">
+                      </div>
+                      <div class="space-y-0.5">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                          <span class="font-bold text-white text-sm">${getFirstName(p.name)}</span>
+                          <span class="text-[10px] font-bold ${isMensalista ? 'text-neon-green' : 'text-neon-orange'} uppercase">
+                            • ${isMensalista ? 'Mensalista' : 'Diarista'}
+                          </span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                          <span class="text-[9px] px-2 py-0.5 rounded-full font-black uppercase ${getPositionBadgeStyle(p.position)}">
+                            ${p.position.toUpperCase()}
+                          </span>
+                        </div>
+                        ${!isMensalista ? `<span class="text-[10px] font-bold text-neon-green block">R$ ${p.value.toFixed(2).replace('.', ',')}</span>` : ''}
+                      </div>
+                    </div>
+
+                    <!-- TECLADO NUMÉRICO DIRETO (ITEM 20) -->
+                    <div class="grid grid-cols-5 md:contents gap-1.5 text-center">
+                      <div class="bg-dark-950 p-2 rounded-xl border border-white/10 flex flex-col items-center justify-center min-h-[48px]">
+                        <span class="text-[9px] text-slate-500 md:hidden block font-bold mb-1">⚽</span>
+                        <input type="number" inputmode="numeric" min="0" value="${st.goals || 0}" onchange="updatePlayerInputStat('${p.id}', 'goals', this.value)" class="w-full bg-transparent text-center font-bold text-neon-cyan text-sm focus:outline-none">
+                      </div>
+
+                      <div class="bg-dark-950 p-2 rounded-xl border border-white/10 flex flex-col items-center justify-center min-h-[48px]">
+                        <span class="text-[9px] text-slate-500 md:hidden block font-bold mb-1">🎯</span>
+                        <input type="number" inputmode="numeric" min="0" value="${st.assists || 0}" onchange="updatePlayerInputStat('${p.id}', 'assists', this.value)" class="w-full bg-transparent text-center font-bold text-white text-sm focus:outline-none">
+                      </div>
+
+                      <div class="bg-dark-950 p-2 rounded-xl border border-white/10 flex flex-col items-center justify-center min-h-[48px]">
+                        <span class="text-[9px] text-slate-500 md:hidden block font-bold mb-1">🟨</span>
+                        <input type="number" inputmode="numeric" min="0" value="${st.yellow || 0}" onchange="updatePlayerInputStat('${p.id}', 'yellow', this.value)" class="w-full bg-transparent text-center font-bold text-white text-sm focus:outline-none">
+                      </div>
+
+                      <div class="bg-dark-950 p-2 rounded-xl border border-white/10 flex flex-col items-center justify-center min-h-[48px]">
+                        <span class="text-[9px] text-slate-500 md:hidden block font-bold mb-1">🟦</span>
+                        <input type="number" inputmode="numeric" min="0" value="${st.blue || 0}" onchange="updatePlayerInputStat('${p.id}', 'blue', this.value)" class="w-full bg-transparent text-center font-bold text-white text-sm focus:outline-none">
+                      </div>
+
+                      <div class="bg-dark-950 p-2 rounded-xl border border-white/10 flex flex-col items-center justify-center min-h-[48px]">
+                        <span class="text-[9px] text-slate-500 md:hidden block font-bold mb-1">🟥</span>
+                        <input type="number" inputmode="numeric" min="0" value="${st.red || 0}" onchange="updatePlayerInputStat('${p.id}', 'red', this.value)" class="w-full bg-transparent text-center font-bold text-white text-sm focus:outline-none">
+                      </div>
+                    </div>
+
+                    <div class="flex md:justify-end justify-center">
+                      <div class="bg-dark-950 border ${totalPts >= 0 ? 'border-neon-cyan/40 text-neon-cyan' : 'border-neon-red/40 text-neon-red'} px-3 py-2 rounded-xl text-center min-w-[60px]">
+                        <span class="text-base font-black block leading-none">${totalPts}</span>
+                        <span class="text-[8px] uppercase tracking-wider font-bold">PTS</span>
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function updatePlayerInputStat(playerId, field, value) {
+      if (!state.currentActiveMatchStats.stats[playerId]) {
+        state.currentActiveMatchStats.stats[playerId] = { goals: 0, assists: 0, yellow: 0, blue: 0, red: 0 };
+      }
+
+      state.currentActiveMatchStats.stats[playerId][field] = Math.max(0, parseInt(value) || 0);
+
+      saveState();
+      renderStatsTeamsAccordion();
+    }
+
+    function finalizeMatchAndTransferToHistory() {
+      if (!confirm('Deseja finalizar a partida e enviar ao Histórico?')) return;
+
+      const diaristaPayments = {};
+      state.formedTeams.forEach(t => {
+        t.players.forEach(p => {
+          if (p.category === 'diarista') {
+            diaristaPayments[p.id] = p.value || 20;
+          }
+        });
+      });
+
+      state.history.unshift({
+        id: 'hist_' + Date.now(),
+        date: new Date().toLocaleDateString('pt-BR'),
+        format: state.currentFormat,
+        teams: JSON.parse(JSON.stringify(state.formedTeams)),
+        stats: JSON.parse(JSON.stringify(state.currentActiveMatchStats.stats)),
+        diaristaPayments
+      });
+
+      state.formedTeams.forEach(t => {
+        t.players.forEach(p => {
+          const st = state.currentActiveMatchStats.stats[p.id] || { goals: 0, assists: 0 };
+          const pObj = state.players.find(x => x.id === p.id);
+          if (pObj) {
+            pObj.goals += st.goals;
+            pObj.assists += st.assists;
+            pObj.matches += 1;
+          }
+        });
+      });
+
+      state.formedTeams = [];
+      state.selectedPlayerIds = [];
+      state.currentActiveMatchStats = null;
+
+      saveState();
+      alert('🎉 Partida Finalizada com Sucesso!');
+      renderHistory();
+      renderRankings();
+      renderFinanceiro();
+      navigateTo('historico');
+    }
+
+    // RANKING (PÓDIO E EXCLUSIVIDADE MENSALISTAS - ITENS 23 A 28)
+    function renderRankings() {
+      const mensalistas = state.players.filter(p => p.category === 'mensalista');
+      const sorted = [...mensalistas].sort((a,b) => b.goals - a.goals);
+
+      const top1 = sorted[0] || { name: '--', goals: 0 };
+      const top2 = sorted[1] || { name: '--', goals: 0 };
+      const top3 = sorted[2] || { name: '--', goals: 0 };
+
+      const setPodium = (num, player) => {
+        const img = document.getElementById(`podium-img-${num}`);
+        const name = document.getElementById(`podium-name-${num}`);
+        const ptsEl = document.getElementById(`podium-pts-${num}`);
+        if (img) img.src = getPlayerPhoto(player);
+        if (name) name.innerText = getFirstName(player.name) || '--';
+        if (ptsEl) ptsEl.innerText = `${player.goals || 0} pts`;
+      };
+
+      setPodium(1, top1);
+      setPodium(2, top2);
+      setPodium(3, top3);
+
+      const fullListContainer = document.getElementById('ranking-full-list');
+      if (fullListContainer) {
+        fullListContainer.innerHTML = sorted.slice(3).map((p, idx) => `
+          <div class="p-2.5 flex justify-between items-center text-xs">
+            <span class="text-white font-bold">${idx + 4}º ${p.name}</span>
+            <span class="text-neon-cyan font-black">${p.goals} pts</span>
+          </div>
+        `).join('');
+      }
+    }
+
+    function toggleRankingExpand() {
+      state.rankingExpanded = !state.rankingExpanded;
+      const list = document.getElementById('ranking-full-list');
+      const btn = document.getElementById('btn-toggle-ranking');
+
+      if (state.rankingExpanded) {
+        if (list) list.classList.remove('hidden');
+        if (btn) btn.innerText = 'Encolher ▴';
+      } else {
+        if (list) list.classList.add('hidden');
+        if (btn) btn.innerText = 'Expandir ▾';
+      }
+    }
+
+    // MENSALIDADES (SIMPLIFICADA APENAS MENSALISTAS)
+    function renderMensalidades() {
+      const container = document.getElementById('mensalidade-players-list');
+      const sumPaidEl = document.getElementById('mens-sum-paid');
+      const countPaidEl = document.getElementById('mens-count-paid');
+      const sumPendEl = document.getElementById('mens-sum-pending');
+      const countPendEl = document.getElementById('mens-count-pending');
+
+      if (!container) return;
+
+      const mensalistas = state.players.filter(p => p.category === 'mensalista');
+      const sorted = sortByNameAlphabetical(mensalistas);
+      const monthMap = state.monthlyPaymentsByMonth[state.selectedMonth] || {};
+
+      let totalPaid = 0;
+      let countPaid = 0;
+      let totalPend = 0;
+      let countPend = 0;
+
+      container.innerHTML = sorted.map(p => {
+        const isPaid = monthMap[p.id] || false;
+        const val = parseFloat(p.value) || 60;
+
+        if (isPaid) {
+          totalPaid += val;
+          countPaid++;
+        } else {
+          totalPend += val;
+          countPend++;
+        }
+
+        return `
+          <div class="flex justify-between items-center bg-dark-950 p-3 rounded-2xl border border-white/5 text-xs">
+            <div class="flex items-center gap-3">
+              <img src="${getPlayerPhoto(p)}" class="w-10 h-10 rounded-full object-cover">
+              <div>
+                <span class="font-bold text-white text-sm block">${p.name}</span>
+                <span class="text-[10px] text-slate-400">Posição: <strong class="text-white">${p.position.toUpperCase()}</strong></span>
+              </div>
+            </div>
+
+            <button type="button" onclick="togglePayment('${p.id}')" class="px-3.5 py-2 rounded-xl font-black text-xs cursor-pointer ${isPaid ? 'bg-neon-green/20 text-neon-green border border-neon-green' : 'bg-neon-red/20 text-neon-red border border-neon-red'}">
+              ${isPaid ? `R$ ${val.toFixed(2).replace('.', ',')} ✓` : `R$ ${val.toFixed(2).replace('.', ',')}`}
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      if (sumPaidEl) sumPaidEl.innerText = formatBRL(totalPaid);
+      if (countPaidEl) countPaidEl.innerText = `${countPaid} jogadores`;
+      if (sumPendEl) sumPendEl.innerText = formatBRL(totalPend);
+      if (countPendEl) countPendEl.innerText = `${countPend} jogadores`;
+    }
+
+    function togglePayment(playerId) {
+      if (!state.monthlyPaymentsByMonth[state.selectedMonth]) {
+        state.monthlyPaymentsByMonth[state.selectedMonth] = {};
+      }
+      const monthMap = state.monthlyPaymentsByMonth[state.selectedMonth];
+      monthMap[playerId] = !monthMap[playerId];
+
+      saveState();
+      renderMensalidades();
+      renderFinanceiro();
+    }
+
+    // TELA FINANCEIRO & GESTÃO DE DESPESAS (ITENS 29 A 33)
+    function renderFinanceiro() {
+      const mensalistas = state.players.filter(p => p.category === 'mensalista');
+      const monthMap = state.monthlyPaymentsByMonth[state.selectedMonth] || {};
+
+      let mensalistasPaid = 0;
+      mensalistas.forEach(p => {
+        if (monthMap[p.id]) mensalistasPaid += (parseFloat(p.value) || 60);
+      });
+
+      let diaristasPaid = 0;
+      state.history.forEach(m => {
+        if (m.diaristaPayments) {
+          Object.values(m.diaristaPayments).forEach(val => diaristasPaid += parseFloat(val) || 0);
+        }
+      });
+
+      let expensesMonth = 0;
+      let totalYearExpenses = 0;
+      (state.expensesList || []).forEach(e => {
+        totalYearExpenses += parseFloat(e.amount) || 0;
+        if (e.month === state.selectedMonth) expensesMonth += parseFloat(e.amount) || 0;
+      });
+
+      const totalReceivedMonth = mensalistasPaid + diaristasPaid;
+      const caixaAtual = totalReceivedMonth - expensesMonth;
+
+      const setEl = (id, txt) => { const el = document.getElementById(id); if (el) el.innerText = txt; };
+
+      setEl('dash-paid-month', formatBRL(mensalistasPaid));
+      setEl('dash-diaristas-month', formatBRL(diaristasPaid));
+      setEl('dash-expenses', formatBRL(expensesMonth));
+      setEl('dash-year-balance', formatBRL(caixaAtual));
+
+      setEl('fin-mensalistas-paid', formatBRL(mensalistasPaid));
+      setEl('fin-diaristas-paid', formatBRL(diaristasPaid));
+      setEl('fin-expenses-month', formatBRL(expensesMonth));
+      setEl('fin-caixa-atual', formatBRL(caixaAtual));
+      setEl('fin-year-total-received', formatBRL(totalReceivedMonth));
+      setEl('fin-year-total-expenses', formatBRL(totalYearExpenses));
+
+      const expContainer = document.getElementById('expenses-list-container');
+      if (expContainer) {
+        if (!state.expensesList.length) {
+          expContainer.innerHTML = '<p class="text-slate-500 italic text-center py-2">Nenhuma despesa registrada.</p>';
+        } else {
+          expContainer.innerHTML = state.expensesList.map(e => `
+            <div class="flex justify-between items-center bg-dark-950 p-2.5 rounded-xl border border-white/5">
+              <div>
+                <span class="font-bold text-white block">${e.desc}</span>
+                <span class="text-[10px] text-slate-400">${e.category} • ${e.date}</span>
+              </div>
+              <span class="font-black text-neon-red">${formatBRL(e.amount)}</span>
+            </div>
+          `).join('');
+        }
+      }
+    }
+
+    function openExpenseModal() { document.getElementById('modal-add-expense')?.classList.remove('hidden'); }
+    function closeExpenseModal() { document.getElementById('modal-add-expense')?.classList.add('hidden'); }
+
+    function saveExpense() {
+      const category = document.getElementById('f-expense-category').value;
+      const desc = document.getElementById('f-expense-desc').value || category;
+      const amount = parseFloat(document.getElementById('f-expense-amount').value) || 0;
+
+      if (amount <= 0) return alert('Informe um valor válido.');
+
+      state.expensesList.unshift({
+        id: 'exp_' + Date.now(),
+        category, desc, amount,
+        month: state.selectedMonth,
+        date: new Date().toLocaleDateString('pt-BR')
+      });
+
+      saveState();
+      closeExpenseModal();
+      renderFinanceiro();
+    }
+
+    // CONFIGURAÇÕES (ITENS 35 A 40)
+    function saveSystemSettings() {
+      state.customTeamNames = [
+        document.getElementById('cfg-team-0').value || 'Brasil',
+        document.getElementById('cfg-team-1').value || 'Portugal',
+        document.getElementById('cfg-team-2').value || 'Japão',
+        document.getElementById('cfg-team-3').value || 'Uruguai'
+      ];
+      state.defaultMensalistaVal = parseFloat(document.getElementById('cfg-val-mensalista').value) || 60;
+      state.defaultDiaristaVal = parseFloat(document.getElementById('cfg-val-diarista').value) || 20;
+
+      saveState();
+      alert('⚙️ Configurações salvas com sucesso!');
+    }
+
+    function uploadRachaLogo(event) {
+      const file = event.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          const icon = document.getElementById('header-logo-icon');
+          if (icon) icon.innerHTML = `<img src="${e.target.result}" class="w-full h-full object-cover">`;
+        }
+        reader.readAsDataURL(file);
+      }
+    }
+
+    function renderHistory() {
+      const container = document.getElementById('history-container');
+      if (!container) return;
+
+      if (!state.history.length) {
+        container.innerHTML = `<p class="text-xs text-slate-500 text-center py-6">Nenhuma partida no histórico.</p>`;
+        return;
+      }
+
+      container.innerHTML = state.history.map(m => `
+        <div class="neon-card p-4 rounded-2xl space-y-2 border border-white/10">
+          <div class="flex justify-between items-center">
+            <span class="font-bold text-xs text-white uppercase">Partida ${m.format}</span>
+            <span class="text-[10px] text-neon-cyan font-mono">${m.date}</span>
+          </div>
+          <p class="text-[10px] text-slate-400">Times: ${m.teams ? m.teams.map(t => t.name).join(', ') : ''}</p>
+        </div>
+      `).join('');
+    }
+  </script>
+</body>
+</html>
