@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { useAuth } from '../store/AuthContext';
 
 const Register: React.FC = () => {
   const [name, setName] = useState('');
@@ -10,6 +11,15 @@ const Register: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const navigate = useNavigate();
+  const { user } = useAuth();
+
+  // Se já estiver logado, encaminha para onboarding
+  React.useEffect(() => {
+    if (user) {
+      navigate('/onboarding', { replace: true });
+    }
+  }, [user, navigate]);
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -28,20 +38,24 @@ const Register: React.FC = () => {
       return;
     }
 
-    const { error } = await supabase.auth.signUp({
+    const { data, error: signUpError } = await supabase.auth.signUp({
       email,
       password,
       options: {
         data: {
           full_name: name,
-        }
-      }
+        },
+      },
     });
 
-    if (error) {
-      setError('Não foi possível criar sua conta. ' + error.message);
+    if (signUpError) {
+      setError('Não foi possível criar sua conta: ' + signUpError.message);
       setLoading(false);
+    } else if (data?.session) {
+      // Se a sessão foi criada imediatamente, vai direto para o onboarding
+      navigate('/onboarding', { replace: true });
     } else {
+      // Se o Supabase exigir confirmação por e-mail
       setSuccess(true);
       setLoading(false);
     }
@@ -49,15 +63,21 @@ const Register: React.FC = () => {
 
   if (success) {
     return (
-      <div className="min-h-screen bg-[#0a0a0a] flex flex-col justify-center py-12 sm:px-6 lg:px-8 text-white relative overflow-hidden">
+      <div className="min-h-screen bg-[#050508] flex flex-col justify-center py-12 sm:px-6 lg:px-8 text-white relative overflow-hidden font-sans">
         <div className="sm:mx-auto sm:w-full sm:max-w-md relative z-10 text-center">
-          <div className="bg-[#111] py-8 px-4 shadow-xl sm:rounded-lg sm:px-10 border border-white/5">
-            <h2 className="text-2xl font-bold text-[#ccff00] mb-4">Conta criada com sucesso!</h2>
-            <p className="text-gray-300 mb-6">
-              Enviamos um link de confirmação para seu e-mail. Confirme seu e-mail para continuar.
+          <div className="bg-slate-950/90 py-8 px-6 shadow-2xl rounded-2xl border border-slate-800">
+            <h2 className="text-2xl font-bold text-emerald-400 mb-4 uppercase tracking-tight">
+              Conta criada com sucesso!
+            </h2>
+            <p className="text-slate-300 text-sm mb-6 leading-relaxed">
+              Enviamos um link de confirmação para <strong className="text-white">{email}</strong>.
+              Confirme seu e-mail e faça login para configurar seu time.
             </p>
-            <Link to="/login" className="text-black bg-[#ccff00] hover:bg-[#b3e600] px-4 py-2 rounded-md font-semibold">
-              Voltar para o Login
+            <Link
+              to="/login"
+              className="inline-block w-full py-3 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold text-xs uppercase tracking-wider transition-colors shadow-lg shadow-primary/20"
+            >
+              Ir para o Login
             </Link>
           </div>
         </div>
@@ -87,7 +107,6 @@ const Register: React.FC = () => {
         </div>
 
         <div className="w-full bg-dark-900/60 backdrop-blur-xl p-6 sm:p-8 shadow-[0_8px_32px_0_rgba(0,0,0,0.36)] rounded-2xl border border-white/10 relative">
-          
           <div className="absolute top-0 left-1/2 -translate-x-1/2 w-1/2 h-[1px] bg-gradient-to-r from-transparent via-neon-green/30 to-transparent"></div>
 
           <form className="space-y-4" onSubmit={handleRegister}>
@@ -99,7 +118,7 @@ const Register: React.FC = () => {
                 <span className="leading-tight">{error}</span>
               </div>
             )}
-            
+
             <div>
               <label className="block text-sm font-medium text-gray-300 mb-1.5">Nome completo</label>
               <div className="relative group">

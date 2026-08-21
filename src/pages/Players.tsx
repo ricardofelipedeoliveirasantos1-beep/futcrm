@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import type { Player } from '../types';
 import PlayerCard from '../components/players/PlayerCard';
 import PlayerModal from '../components/players/PlayerModal';
+import TestDataGenerator from '../components/players/TestDataGenerator';
 import { useOrganization } from '../store/OrganizationContext';
 import { playerService } from '../services/playerService';
 
@@ -17,6 +18,7 @@ const Players: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [playerToEdit, setPlayerToEdit] = useState<Player | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
 
   const canEdit = role ? ['proprietario', 'administrador', 'assistente'].includes(role) : false;
 
@@ -69,19 +71,52 @@ const Players: React.FC = () => {
     }
   };
 
-  const handleSavePlayer = async (playerData: Partial<Player>) => {
+  const handleSavePlayer = async (playerData: Partial<Player>, photoFile: File | null) => {
     if (!organizationId) return;
     try {
+      setIsSaving(true);
+      
+      let finalPhotoUrl = playerData.photo_url;
+      if (photoFile) {
+        finalPhotoUrl = await playerService.uploadPhoto(photoFile, organizationId);
+      }
+
+      const finalPlayerData = {
+        ...playerData,
+        photo_url: finalPhotoUrl
+      };
+
       if (playerToEdit?.id) {
-        await playerService.updatePlayer(playerToEdit.id, playerData, organizationId);
+        await playerService.updatePlayer(playerToEdit.id, finalPlayerData, organizationId);
       } else {
-        await playerService.createPlayer(playerData, organizationId);
+        await playerService.createPlayer(finalPlayerData, organizationId);
       }
       setIsModalOpen(false);
       setPlayerToEdit(null);
       await fetchPlayers();
     } catch (err: any) {
       alert(err.message || 'Erro ao salvar jogador.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleToggleCategory = async (player: Player) => {
+    if (!organizationId) return;
+    try {
+      const newCategory = player.category === 'mensalista' ? 'diarista' : 'mensalista';
+      
+      // Update local state optimistically
+      setPlayers(prev => prev.map(p => 
+        p.id === player.id ? { ...p, category: newCategory } : p
+      ));
+
+      await playerService.updatePlayer(player.id, { category: newCategory }, organizationId);
+    } catch (err: any) {
+      console.error('Erro ao alternar categoria:', err);
+      // Revert on error by refetching
+      fetchPlayers();
+      alert('Erro ao alterar categoria do jogador.');
     }
   };
 
@@ -111,48 +146,63 @@ const Players: React.FC = () => {
   }
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-xl font-black text-white uppercase tracking-wider">Gestão de Jogadores</h1>
-        <p className="text-xs text-slate-400">Gerencie o elenco de atletas da organização.</p>
-      </div>
+    <div className="flex-1 flex flex-col pt-16 md:pt-0 pb-20 md:pb-6 relative h-full">
+      <div className="p-4 md:p-6 lg:p-8 md:max-w-4xl lg:max-w-6xl w-full mx-auto flex-1 flex flex-col overflow-y-auto custom-scrollbar">
+        
+        {/* GERADOR DE TESTES LOCAIS */}
+        {organizationId && (
+          <TestDataGenerator organizationId={organizationId} onSuccess={fetchPlayers} />
+        )}
 
-      {/* 4 CARDS UNIFORMES COM A MESMA LARGURA E ALTURA */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-        <div onClick={() => setFilterCategory('todos')} className={`neon-card p-3 rounded-2xl flex flex-col justify-between cursor-pointer border transition h-20 ${filterCategory === 'todos' ? 'border-neon-cyan/80 bg-neon-cyan/20' : 'border-neon-cyan/40 bg-neon-cyan/5 hover:bg-neon-cyan/10'}`}>
-          <span className="text-neon-cyan font-black text-xs uppercase truncate">TODOS</span>
-          <span className="text-sm font-black text-white">{totalPlayers} jogadores</span>
+        {/* Título e Subtítulo - Reorganizado para ficar alinhado */}
+        <div className="mb-6">
+          <h2 className="text-xl md:text-2xl font-black text-white uppercase tracking-tight">Gestão de Jogadores</h2>
+          <p className="text-xs md:text-sm text-slate-400">Gerencie o plantel do seu time.</p>
         </div>
 
-        <div onClick={() => setFilterCategory('mensalista')} className={`neon-card p-3 rounded-2xl flex flex-col justify-between cursor-pointer border transition h-20 ${filterCategory === 'mensalista' ? 'border-neon-green/80 bg-neon-green/20' : 'border-neon-green/40 bg-neon-green/5 hover:bg-neon-green/10'}`}>
-          <span className="text-neon-green font-black text-xs uppercase truncate">MENSALISTAS</span>
-          <span className="text-sm font-black text-neon-green">{mensalistasCount} jogadores</span>
-        </div>
-
-        <div onClick={() => setFilterCategory('diarista')} className={`neon-card p-3 rounded-2xl flex flex-col justify-between cursor-pointer border transition h-20 ${filterCategory === 'diarista' ? 'border-neon-orange/80 bg-neon-orange/20' : 'border-neon-orange/40 bg-neon-orange/5 hover:bg-neon-orange/10'}`}>
-          <span className="text-neon-orange font-black text-xs uppercase truncate">DIARISTAS</span>
-          <span className="text-sm font-black text-neon-orange">{diaristasCount} jogadores</span>
-        </div>
-
+      {/* BOTÃO NOVO JOGADOR ALINHADO À DIREITA */}
+      <div className="flex justify-end mb-4">
         {canEdit && (
-          <div onClick={openNewPlayerModal} className="neon-card p-3 rounded-2xl flex flex-col justify-between cursor-pointer border border-neon-purple/40 bg-neon-purple/10 hover:bg-neon-purple/20 transition h-20">
-            <div className="flex justify-between items-center text-neon-purple">
-              <span className="font-black text-xs uppercase">NOVO</span>
-              <i className="fa-solid fa-user-plus text-sm"></i>
-            </div>
-            <span className="text-[10px] font-bold text-slate-300">Adicionar Atleta</span>
-          </div>
+          <button 
+            onClick={openNewPlayerModal} 
+            className="bg-blue-600 hover:bg-blue-500 text-white px-5 py-2.5 sm:px-6 sm:py-3 rounded-xl font-bold text-sm flex items-center gap-2 shadow-[0_0_15px_rgba(37,99,235,0.4)] transition-all active:scale-95 whitespace-nowrap"
+          >
+            <i className="fa-solid fa-user-plus"></i>
+            <span>Novo Jogador</span>
+          </button>
         )}
       </div>
 
-      <div className="flex gap-2">
-        <input 
-          type="text" 
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Buscar por nome ou apelido..." 
-          className="flex-1 bg-dark-900 border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-neon-cyan"
-        />
+      {/* CAMPO DE PESQUISA */}
+      <div className="bg-dark-900 border border-white/10 rounded-2xl p-2 sm:p-3 shadow-lg w-full mb-6">
+        <div className="relative flex items-center">
+          <i className="fa-solid fa-magnifying-glass absolute left-3 text-slate-500 text-sm"></i>
+          <input 
+            type="text" 
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Pesquisar jogador por nome ou apelido..." 
+            className="w-full bg-dark-950 border border-white/5 rounded-xl pl-9 pr-3 py-3 text-sm text-white focus:outline-none focus:border-blue-500/50 transition-colors placeholder:text-slate-600"
+          />
+        </div>
+      </div>
+
+      {/* 3 CARDS (TODOS, MENSALISTAS, DIARISTAS) */}
+      <div className="grid grid-cols-3 gap-2 sm:gap-3 mb-6">
+        <div onClick={() => setFilterCategory('todos')} className={`py-2 px-1 sm:py-3 rounded-xl sm:rounded-2xl flex flex-col justify-center items-center cursor-pointer border transition-all h-[64px] sm:h-[72px] ${filterCategory === 'todos' ? 'border-blue-500/80 bg-blue-500/20 shadow-[0_0_15px_rgba(59,130,246,0.15)]' : 'border-blue-500/30 bg-blue-500/5 hover:bg-blue-500/10'}`}>
+          <span className="text-blue-400 font-black text-[10px] sm:text-xs uppercase tracking-wider text-center">TODOS</span>
+          <span className="text-lg sm:text-xl font-black text-white text-center leading-none mt-1">{totalPlayers}</span>
+        </div>
+
+        <div onClick={() => setFilterCategory('mensalista')} className={`py-2 px-1 sm:py-3 rounded-xl sm:rounded-2xl flex flex-col justify-center items-center cursor-pointer border transition-all h-[64px] sm:h-[72px] ${filterCategory === 'mensalista' ? 'border-emerald-500/80 bg-emerald-500/20 shadow-[0_0_15px_rgba(16,185,129,0.15)]' : 'border-emerald-500/30 bg-emerald-500/5 hover:bg-emerald-500/10'}`}>
+          <span className="text-emerald-400 font-black text-[10px] sm:text-xs uppercase tracking-wider text-center">MENSALISTAS</span>
+          <span className="text-lg sm:text-xl font-black text-white text-center leading-none mt-1">{mensalistasCount}</span>
+        </div>
+
+        <div onClick={() => setFilterCategory('diarista')} className={`py-2 px-1 sm:py-3 rounded-xl sm:rounded-2xl flex flex-col justify-center items-center cursor-pointer border transition-all h-[64px] sm:h-[72px] ${filterCategory === 'diarista' ? 'border-orange-500/80 bg-orange-500/20 shadow-[0_0_15px_rgba(249,115,22,0.15)]' : 'border-orange-500/30 bg-orange-500/5 hover:bg-orange-500/10'}`}>
+          <span className="text-orange-400 font-black text-[10px] sm:text-xs uppercase tracking-wider text-center">DIARISTAS</span>
+          <span className="text-lg sm:text-xl font-black text-white text-center leading-none mt-1">{diaristasCount}</span>
+        </div>
       </div>
 
       <div className="space-y-2 pb-20">
@@ -167,18 +217,22 @@ const Players: React.FC = () => {
                 key={player.id} 
                 player={player} 
                 onEdit={handleEditPlayer} 
-                onDelete={handleDeletePlayer} 
+                onToggleCategory={handleToggleCategory}
                 canEdit={canEdit}
               />
           ))
         )}
       </div>
 
+      </div>
+
       <PlayerModal 
         isOpen={isModalOpen} 
         onClose={() => setIsModalOpen(false)} 
         onSave={handleSavePlayer} 
+        onDelete={handleDeletePlayer}
         playerToEdit={playerToEdit} 
+        isSaving={isSaving}
       />
     </div>
   );

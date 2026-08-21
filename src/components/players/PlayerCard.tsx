@@ -1,67 +1,126 @@
 import React from 'react';
 import type { Player } from '../../types';
 import clsx from 'clsx';
+import { Power, MoreVertical } from 'lucide-react';
+import { POSITION_COLORS } from '../../utils/positionColors';
 
 interface PlayerCardProps {
   player: Player;
   onEdit: (player: Player) => void;
-  onDelete: (id: string) => void;
+  onToggleCategory?: (player: Player) => void;
   canEdit?: boolean;
 }
 
-const DEFAULT_PLAYER_PHOTO = 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120&auto=format&fit=crop&q=80';
-
 export const getPositionBadgeStyle = (pos: string) => {
   const p = (pos || '').toLowerCase();
-  if (p === 'goleiro') return 'text-amber-400 bg-amber-500/10 border border-amber-500/30';
-  if (p === 'lateral') return 'text-orange-400 bg-orange-500/10 border border-orange-500/30';
-  if (p === 'zagueiro') return 'text-red-400 bg-red-500/10 border border-red-500/30';
-  if (p === 'volante') return 'text-emerald-500 bg-emerald-950 border border-emerald-800';
-  if (p === 'meia') return 'text-emerald-400 bg-emerald-500/10 border border-emerald-500/30';
-  if (p === 'atacante') return 'text-blue-400 bg-blue-500/10 border border-blue-500/30';
+  if (POSITION_COLORS[p]) {
+    return `${POSITION_COLORS[p].text} ${POSITION_COLORS[p].selected}`;
+  }
   return 'text-slate-300 bg-slate-800 border border-white/10';
 };
 
-const PlayerCard: React.FC<PlayerCardProps> = ({ player, onEdit, onDelete, canEdit = true }) => {
+const PlayerCard: React.FC<PlayerCardProps> = ({ player, onEdit, onToggleCategory, canEdit = true }) => {
   const isMensalista = player.category === 'mensalista';
-  
+  const isDiarista = player.category === 'diarista';
+  const isOff = !isMensalista && !isDiarista;
+
+  // Avatar: foto real > pravatar (avatar realista gerado)
+  const hasRealPhoto = player.photo_url && player.photo_url !== 'TEST_DATA';
+  const photoUrl = hasRealPhoto
+    ? player.photo_url!
+    : `https://i.pravatar.cc/200?u=${encodeURIComponent(player.id || player.name)}`;
+  const accent = isMensalista ? '#00ff88' : isDiarista ? '#ff0055' : '#64748b';
+  const categoryLabel = isMensalista ? 'MENSALISTA' : isDiarista ? 'DIARISTA' : 'DESLIGADO';
+
   return (
-    <div className="neon-card p-3 rounded-2xl flex items-center justify-between border-l-2 relative overflow-hidden group hover:bg-dark-800 transition" 
-         style={{ borderLeftColor: isMensalista ? '#00ff88' : '#ff9900' }}>
-      
-      <div className="flex items-center gap-3">
-        <img src={player.photo_url || DEFAULT_PLAYER_PHOTO} alt="Foto" className="w-12 h-12 rounded-full object-cover border border-white/10" />
-        <div>
-          <p className="font-black text-sm text-white leading-tight">{player.name}</p>
-          <div className="flex items-center gap-2 mt-1">
-            <span className="text-[10px] text-slate-400 uppercase font-bold">{player.nickname}</span>
-            <span className={clsx("text-[9px] px-1.5 py-0.5 rounded uppercase font-black", getPositionBadgeStyle(player.position || ''))}>
-              {player.position}
-            </span>
-          </div>
-        </div>
-      </div>
-      
-      <div className="flex items-center gap-2">
-        <div className="text-right hidden sm:block mr-2">
-          <span className={clsx("text-[9px] font-black uppercase", isMensalista ? "text-neon-green" : "text-neon-orange")}>
-            {player.category}
-          </span>
-          <p className="text-xs font-bold text-white">
-            {isMensalista ? '-' : `R$ ${(player.daily_value || 0).toFixed(2).replace('.', ',')}`}
-          </p>
-        </div>
-        
-        {canEdit && (
-          <>
-            <button onClick={() => onEdit(player)} className="w-8 h-8 rounded-full bg-dark-800 border border-white/10 flex items-center justify-center text-neon-cyan hover:bg-neon-cyan/20 transition cursor-pointer">
-              <i className="fa-solid fa-pen text-xs"></i>
-            </button>
-            <button onClick={() => onDelete(player.id)} className="w-8 h-8 rounded-full bg-dark-800 border border-white/10 flex items-center justify-center text-neon-red hover:bg-neon-red/20 transition cursor-pointer">
-              <i className="fa-solid fa-trash text-xs"></i>
-            </button>
-          </>
+    <div
+      className={clsx(
+        'w-full flex items-center mb-3 transition-all',
+        'bg-[#0d0d14] rounded-2xl',
+        'border border-white/[0.04] hover:border-white/[0.08]',
+        isOff && 'opacity-60 grayscale-[0.3]',
+      )}
+      style={{ padding: '12px 14px 12px 14px', gap: 12 }}
+    >
+      {/* 1. FOTO */}
+      <img
+        src={photoUrl}
+        alt={player.name}
+        className={clsx(
+          "rounded-full object-cover shrink-0 border-2",
+          POSITION_COLORS[player.position?.toLowerCase() || '']?.border || "border-white/[0.08]"
         )}
+        style={{
+          width: 56,
+          height: 56,
+        }}
+      />
+
+      {/* 2. NOME + POSIÇÃO + CATEGORIA */}
+      <div className="flex-1 min-w-0 pr-2 flex flex-col justify-center">
+        <p
+          className="text-white truncate"
+          style={{ fontSize: 18, fontWeight: 700, lineHeight: 1.2 }}
+        >
+          {player.name}
+        </p>
+        <p
+          translate="no"
+          className={clsx("truncate capitalize font-bold", POSITION_COLORS[player.position?.toLowerCase() || '']?.text || "text-slate-400")}
+          style={{ fontSize: 13, marginTop: 1 }}
+        >
+          {player.position || 'Sem posição'}
+        </p>
+        <p
+          className="truncate uppercase"
+          style={{ fontSize: 10, fontWeight: 800, color: accent, marginTop: 3, letterSpacing: '0.06em' }}
+        >
+          {categoryLabel}
+        </p>
+      </div>
+
+      {/* 3. AÇÕES (POWER + MENU) */}
+      <div className="shrink-0 flex items-center gap-2 ml-auto">
+        {/* POWER */}
+        <button
+          onClick={() => canEdit && onToggleCategory && onToggleCategory(player)}
+          disabled={!canEdit}
+          title="Alternar Categoria"
+          className={clsx(
+            'flex items-center justify-center transition-all',
+            canEdit ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed',
+          )}
+          style={{
+            width: 40,
+            height: 40,
+            borderRadius: 12,
+            border: `1px solid ${accent}`,
+            background: isMensalista
+              ? 'rgba(0,255,136,0.06)'
+              : isDiarista
+                ? 'rgba(255,0,85,0.06)'
+                : 'rgba(100,116,139,0.06)',
+            boxShadow: isOff ? 'none' : `0 0 14px ${accent}33`,
+          }}
+        >
+          <Power size={18} strokeWidth={2.5} style={{ color: accent }} />
+        </button>
+
+        {/* MENU 3 PONTOS */}
+        <button
+          onClick={() => canEdit && onEdit(player)}
+          disabled={!canEdit}
+          className="flex items-center justify-center text-slate-400 hover:text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+          style={{
+            width: 40,
+            height: 40,
+            borderRadius: 12,
+            background: '#15151f',
+            border: '1px solid rgba(255,255,255,0.06)',
+          }}
+        >
+          <MoreVertical size={20} strokeWidth={2} />
+        </button>
       </div>
     </div>
   );

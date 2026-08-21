@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from './AuthContext';
 
-interface Organization {
+export interface Organization {
   id: string;
   name: string;
   plan_type?: string;
@@ -12,7 +12,7 @@ interface Organization {
   subscription_ends_at?: string;
 }
 
-interface Membership {
+export interface Membership {
   organization_id: string;
   role: string;
   organization: Organization;
@@ -28,7 +28,8 @@ interface OrganizationContextType {
   isPremium: boolean;
   hasPremiumAccess: boolean;
   switchOrganization: (orgId: string) => void;
-  refreshOrganizations: () => Promise<void>;
+  updateCurrentOrganization: (org: Partial<Organization>) => void;
+  refreshOrganizations: (targetOrgId?: string) => Promise<Membership[]>;
 }
 
 const OrganizationContext = createContext<OrganizationContextType | undefined>(undefined);
@@ -40,76 +41,102 @@ export const OrganizationProvider: React.FC<{ children: ReactNode }> = ({ childr
   const [role, setRole] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
 
-  const loadOrganizations = useCallback(async () => {
-    if (!user) {
-      setOrganizations([]);
-      setCurrentOrganization(null);
-      setRole(null);
-      localStorage.removeItem('active_organization_id');
-      setLoading(false);
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const { data, error } = await supabase
-        .from('organization_members')
-        .select(`
-          organization_id,
-          role,
-          organizations ( * )
-        `)
-        .eq('user_id', user.id);
-
-      if (error) {
-        console.error('Error loading organizations:', error);
+  const loadOrganizations = useCallback(
+    async (targetOrgId?: string, isExplicitRefresh: boolean = false): Promise<Membership[]> => {
+      if (!user) {
         setOrganizations([]);
         setCurrentOrganization(null);
         setRole(null);
-      } else if (data) {
-        const memberships = data.map((m: any) => ({
-          organization_id: m.organization_id,
-          role: m.role,
-          organization: Array.isArray(m.organizations) ? m.organizations[0] : m.organizations
-        })) as Membership[];
+        localStorage.removeItem('active_organization_id');
+        setLoading(false);
+        return [];
+      }
 
-        setOrganizations(memberships);
+      // Only show full-screen loading on initial boot when no organizations are loaded yet
+      if (!isExplicitRefresh && organizations.length === 0) {
+        setLoading(true);
+      }
 
-        // Check saved preference
-        const savedOrgId = localStorage.getItem('active_organization_id');
-        const validMembership = memberships.find(m => m.organization_id === savedOrgId);
+      try {
+        const { data, error } = await supabase
+          .from('organization_members')
+          .select(`
+            organization_id,
+            role,
+            organizations ( * )
+          `)
+          .eq('user_id', user.id);
 
-        if (validMembership) {
-          setCurrentOrganization(validMembership.organization);
-          setRole(validMembership.role);
-        } else if (memberships.length === 1) {
-          // Auto-select if there's only one
-          const single = memberships[0];
-          setCurrentOrganization(single.organization);
-          setRole(single.role);
-          localStorage.setItem('active_organization_id', single.organization_id);
-        } else {
-          // Needs to select or has no orgs
+        if (error) {
+          console.error('Error loading organizations:', error);
+          setOrganizations([]);
           setCurrentOrganization(null);
           setRole(null);
+          return [];
         }
+
+        if (data) {
+          const memberships = data
+            .map((m: any) => ({
+              organization_id: m.organization_id,
+              role: m.role,
+              organization: Array.isArray(m.organizations) ? m.organizations[0] : m.organizations,
+            }))
+            .filter((m: any) => !!m.organization) as Membership[];
+
+          setOrganizations(memberships);
+
+          // Prioridade de seleção:
+          // 1. targetOrgId passado explicitamente
+          // 2. localStorage ('active_organization_id')
+          // 3. Primeira organização se tiver apenas 1
+          const explicitId = targetOrgId || localStorage.getItem('active_organization_id');
+          const validMembership = explicitId
+            ? memberships.find((m) => m.organization_id === explicitId)
+            : null;
+
+          if (validMembership) {
+            setCurrentOrganization(validMembership.organization);
+            setRole(validMembership.role);
+            localStorage.setItem('active_organization_id', validMembership.organization_id);
+          } else if (memberships.length === 1) {
+            const single = memberships[0];
+            setCurrentOrganization(single.organization);
+            setRole(single.role);
+            localStorage.setItem('active_organization_id', single.organization_id);
+          } else if (memberships.length > 1) {
+            const first = memberships[0];
+            setCurrentOrganization(first.organization);
+            setRole(first.role);
+            localStorage.setItem('active_organization_id', first.organization_id);
+          } else {
+            setCurrentOrganization(null);
+            setRole(null);
+            localStorage.removeItem('active_organization_id');
+          }
+
+          return memberships;
+        }
+        return [];
+      } catch (err) {
+        console.error('Unexpected error loading organizations:', err);
+        setOrganizations([]);
+        setCurrentOrganization(null);
+        setRole(null);
+        return [];
+      } finally {
+        setLoading(false);
       }
-    } catch (err) {
-      console.error('Unexpected error loading organizations:', err);
-      setOrganizations([]);
-      setCurrentOrganization(null);
-      setRole(null);
-    } finally {
-      setLoading(false);
-    }
-  }, [user]);
+    },
+    [user, organizations.length]
+  );
 
   useEffect(() => {
     loadOrganizations();
-  }, [loadOrganizations]);
+  }, [user]);
 
   const switchOrganization = (orgId: string) => {
-    const membership = organizations.find(m => m.organization_id === orgId);
+    const membership = organizations.find((m) => m.organization_id === orgId);
     if (membership) {
       setCurrentOrganization(membership.organization);
       setRole(membership.role);
@@ -117,40 +144,59 @@ export const OrganizationProvider: React.FC<{ children: ReactNode }> = ({ childr
     }
   };
 
-  const refreshOrganizations = async () => {
-    await loadOrganizations();
+  const updateCurrentOrganization = (updatedFields: Partial<Organization>) => {
+    setCurrentOrganization((prev) => (prev ? { ...prev, ...updatedFields } : null));
+    setOrganizations((prev) =>
+      prev.map((m) =>
+        m.organization_id === currentOrganization?.id
+          ? { ...m, organization: { ...m.organization, ...updatedFields } }
+          : m
+      )
+    );
   };
 
-  const isSubscriptionActive = (): boolean => {
-    if (!currentOrganization) return false;
-    const { subscription_status, trial_ends_at, subscription_ends_at } = currentOrganization;
-    const now = new Date();
-    
-    if (subscription_status === 'trial' && trial_ends_at && new Date(trial_ends_at) > now) {
-      return true;
+  const refreshOrganizations = async (targetOrgId?: string): Promise<Membership[]> => {
+    return await loadOrganizations(targetOrgId, true);
+  };
+
+  const checkSubscriptionStatus = (org: Organization | null): boolean => {
+    if (!org) return false;
+    const { subscription_status, trial_ends_at, subscription_ends_at } = org;
+    const now = Date.now();
+
+    if (subscription_status === 'trial') {
+      if (!trial_ends_at) return true;
+      const trialTime = new Date(trial_ends_at).getTime();
+      return !isNaN(trialTime) ? trialTime > now : true;
     }
-    if (subscription_status === 'active' && (!subscription_ends_at || new Date(subscription_ends_at) > now)) {
-      return true;
+    if (subscription_status === 'active') {
+      if (!subscription_ends_at) return true;
+      const subTime = new Date(subscription_ends_at).getTime();
+      return !isNaN(subTime) ? subTime > now : true;
     }
     return false;
   };
 
+  const isSubscriptionActive = checkSubscriptionStatus(currentOrganization);
   const isPremium = currentOrganization?.plan_type === 'premium';
-  const hasPremiumAccess = isPremium && isSubscriptionActive();
+  const hasPremiumAccess = isPremium && isSubscriptionActive;
 
   return (
-    <OrganizationContext.Provider value={{
-      currentOrganization,
-      organizationId: currentOrganization?.id ?? null,
-      role,
-      organizations,
-      loading,
-      isSubscriptionActive: isSubscriptionActive(),
-      isPremium,
-      hasPremiumAccess,
-      switchOrganization,
-      refreshOrganizations
-    }}>
+    <OrganizationContext.Provider
+      value={{
+        currentOrganization,
+        organizationId: currentOrganization?.id ?? null,
+        role,
+        organizations,
+        loading,
+        isSubscriptionActive,
+        isPremium,
+        hasPremiumAccess,
+        switchOrganization,
+        updateCurrentOrganization,
+        refreshOrganizations,
+      }}
+    >
       {children}
     </OrganizationContext.Provider>
   );

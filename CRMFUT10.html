@@ -328,8 +328,8 @@
             </div>
           </div>
 
-          <div>
-            <label class="text-[10px] text-slate-400 uppercase font-bold mb-1 block">Quantidade de Times</label>
+          <div translate="no">
+            <label class="text-[10px] text-slate-400 uppercase font-bold mb-1 block">Quantidade de times</label>
             <div id="format-cards-container" class="grid grid-cols-3 gap-2"></div>
           </div>
 
@@ -1125,7 +1125,7 @@
         const isSelected = state.currentTeamCount === count;
         return `
           <button type="button" onclick="selectTeamCount(${count})" class="p-2.5 rounded-xl border font-bold text-xs cursor-pointer ${isSelected ? 'border-neon-green bg-neon-green/10 text-neon-green' : 'border-white/10 bg-dark-950 text-slate-400'}">
-            ${count} Times
+            ${count} times
           </button>
         `;
       }).join('');
@@ -1139,9 +1139,19 @@
 
     function getActivePositionsForFormat() {
       const fmt = state.currentFormat;
-      if (fmt === 'Fut5') return ['goleiro', 'zagueiro', 'atacante'];
+      if (fmt === 'Fut5') return ['goleiro', 'zagueiro', 'ala', 'pivo'];
       if (fmt === 'Fut7') return ['goleiro', 'zagueiro', 'meia', 'atacante'];
       return ['goleiro', 'zagueiro', 'lateral', 'volante', 'meia', 'atacante'];
+    }
+
+    function getMappedPositionForMatch(playerPos, fmt) {
+      const p = playerPos.toLowerCase();
+      if (fmt !== 'Fut5') return p;
+      if (p === 'goleiro') return 'goleiro';
+      if (p === 'zagueiro') return 'zagueiro';
+      if (p === 'lateral' || p === 'meia' || p === 'volante') return 'ala';
+      if (p === 'atacante') return 'pivo';
+      return p;
     }
 
     function renderPositionCardsGrid() {
@@ -1149,15 +1159,15 @@
       if (!container) return;
 
       const activePositions = getActivePositionsForFormat();
-      const posNames = { goleiro: 'GOLEIROS', zagueiro: 'ZAGUEIROS', lateral: 'LATERAIS', volante: 'VOLANTES', meia: 'MEIAS', atacante: 'ATACANTES' };
-      const posColors = { goleiro: 'amber-400', zagueiro: 'red-400', lateral: 'orange-400', volante: 'emerald-500', meia: 'emerald-400', atacante: 'blue-400' };
+      const posNames = { goleiro: 'GOLEIROS', zagueiro: 'ZAGUEIROS', lateral: 'LATERAIS', volante: 'VOLANTES', meia: 'MEIAS', atacante: 'ATACANTES', ala: 'ALAS', pivo: 'PIVÔS' };
+      const posColors = { goleiro: 'amber-400', zagueiro: 'red-400', lateral: 'orange-400', volante: 'emerald-500', meia: 'emerald-400', atacante: 'blue-400', ala: 'purple-400', pivo: 'pink-400' };
 
       container.innerHTML = activePositions.map(pos => {
-        const count = state.players.filter(p => p.position.toLowerCase() === pos).length;
+        const count = state.players.filter(p => getMappedPositionForMatch(p.position, state.currentFormat) === pos).length;
         const color = posColors[pos] || 'white';
         return `
           <button type="button" onclick="filterMatchPosition('${pos}')" class="p-2.5 rounded-xl border border-white/10 bg-dark-950 text-${color} font-bold text-xs flex justify-between items-center cursor-pointer">
-            <span>${posNames[pos]}</span>
+            <span translate="no">${posNames[pos]}</span>
             <span class="text-[10px] bg-dark-900 px-2 py-0.5 rounded-full text-white">${count}</span>
           </button>
         `;
@@ -1177,8 +1187,8 @@
       const posFilter = state.activeMatchPositionFilter || activePositions[0];
 
       const filteredByPos = state.players
-        .filter(p => activePositions.includes(p.position.toLowerCase()))
-        .filter(p => p.position.toLowerCase() === posFilter);
+        .filter(p => activePositions.includes(getMappedPositionForMatch(p.position, state.currentFormat)))
+        .filter(p => getMappedPositionForMatch(p.position, state.currentFormat) === posFilter);
 
       const sorted = sortByNameAlphabetical(filteredByPos);
 
@@ -1225,7 +1235,7 @@
       const activePositions = getActivePositionsForFormat();
 
       activePositions.forEach(pos => {
-        const posPlayers = activePlayers.filter(p => p.position.toLowerCase() === pos);
+        const posPlayers = activePlayers.filter(p => getMappedPositionForMatch(p.position, state.currentFormat) === pos);
         const shuffle = arr => arr.sort(() => Math.random() - 0.5);
         shuffle(posPlayers);
 

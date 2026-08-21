@@ -3,13 +3,14 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import MainLayout from './components/layout/MainLayout';
 import SaasLanding from './pages/SaasLanding';
 
-// Auth Pages
+// Auth & Onboarding Pages
 import Login from './pages/Login';
 import Register from './pages/Register';
-import CreateOrganization from './pages/CreateOrganization';
+import Onboarding from './pages/Onboarding';
 import SelectOrganization from './pages/SelectOrganization';
 import ProtectedRoute from './components/ProtectedRoute';
 import PremiumGuard from './components/PremiumGuard';
+import SubscriptionGuard from './components/SubscriptionGuard';
 import SuperAdminGuard from './components/SuperAdminGuard';
 
 // Dashboard Pages
@@ -23,28 +24,33 @@ import MonthlyPayments from './pages/MonthlyPayments';
 import Finance from './pages/Finance';
 import Notices from './pages/Notices';
 import Settings from './pages/Settings';
+import SubscriptionExpiredPage from './pages/SubscriptionExpiredPage';
 
 // Admin Pages
 import SuperAdminPage from './pages/admin/SuperAdminPage';
 
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from './store/AuthContext';
 
 const RequireAuth: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, loading } = useAuth();
-  
+  const location = useLocation();
+
   if (loading) {
     return (
       <div className="min-h-screen bg-[#050508] flex items-center justify-center">
-        <div className="text-white text-sm font-semibold">Verificando acesso...</div>
+        <div className="text-white text-sm font-semibold flex items-center gap-3">
+          <div className="w-5 h-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+          <span>Verificando acesso...</span>
+        </div>
       </div>
     );
   }
-  
+
   if (!user) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/login" state={{ from: location.pathname }} replace />;
   }
-  
+
   return <>{children}</>;
 };
 
@@ -57,14 +63,38 @@ const App: React.FC = () => {
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
 
-        {/* Organization Onboarding (Requires Auth but maybe no org yet) */}
-        <Route path="/create-org" element={<RequireAuth><CreateOrganization /></RequireAuth>} />
-        <Route path="/select-org" element={<RequireAuth><SelectOrganization /></RequireAuth>} />
+        {/* Organization Onboarding (Requires Auth) */}
+        <Route
+          path="/onboarding"
+          element={
+            <RequireAuth>
+              <Onboarding />
+            </RequireAuth>
+          }
+        />
+        <Route path="/create-org" element={<Navigate to="/onboarding" replace />} />
+        <Route
+          path="/select-org"
+          element={
+            <RequireAuth>
+              <SelectOrganization />
+            </RequireAuth>
+          }
+        />
 
         {/* Protected Dashboard Routes (Requires Auth and active Org) */}
         <Route element={<ProtectedRoute />}>
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
-          <Route element={<MainLayout><Outlet /></MainLayout>}>
+          <Route path="/subscription-expired" element={<SubscriptionExpiredPage />} />
+          <Route
+            element={
+              <SubscriptionGuard>
+                <MainLayout>
+                  <Outlet />
+                </MainLayout>
+              </SubscriptionGuard>
+            }
+          >
             <Route path="dashboard" element={<Dashboard />} />
             <Route path="players" element={<Players />} />
             <Route path="matches" element={<Matches />} />
@@ -74,19 +104,25 @@ const App: React.FC = () => {
             <Route path="settings" element={<Settings />} />
 
             {/* Premium Routes */}
-            <Route element={<PremiumGuard><Outlet /></PremiumGuard>}>
+            <Route
+              element={
+                <PremiumGuard>
+                  <Outlet />
+                </PremiumGuard>
+              }
+            >
               <Route path="ranking" element={<Ranking />} />
               <Route path="finance" element={<Finance />} />
               <Route path="notices" element={<Notices />} />
             </Route>
           </Route>
         </Route>
-        
+
         {/* Super Admin Routes */}
         <Route element={<SuperAdminGuard />}>
           <Route path="/super-admin" element={<SuperAdminPage />} />
         </Route>
-        
+
         {/* Fallback */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

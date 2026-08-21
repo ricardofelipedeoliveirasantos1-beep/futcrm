@@ -1,109 +1,568 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useAppContext } from '../store/AppContext';
+import { useOrganization } from '../store/OrganizationContext';
+import { matchService } from '../services/matchService';
+import { 
+  Trophy, 
+  Crown, 
+  ChevronDown, 
+  ChevronUp, 
+  Flame, 
+  Award, 
+  ShieldAlert, 
+  Target, 
+  Zap, 
+  Calendar
+} from 'lucide-react';
 import clsx from 'clsx';
 
 const DEFAULT_PLAYER_PHOTO = 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120&auto=format&fit=crop&q=80';
 
+type RankingCategory = 'geral' | 'pontos' | 'artilheiro' | 'assistente' | 'ralabosta' | 'cartoes';
+
+interface PlayerRankingStats {
+  id: string;
+  name: string;
+  photo?: string;
+  category: string;
+  matches: number;     // JG
+  goals: number;       // GO
+  assists: number;     // AS
+  champion: number;    // CP (1º Lugar)
+  vice: number;        // VC (2º Lugar)
+  ralabosta: number;   // RB (Último Lugar)
+  yellowCards: number; // AM
+  blueCards: number;   // AZ
+  redCards: number;    // VM
+  totalCards: number;  // Total de cartões
+  points: number;      // PT: (CP * 3) + GO + AS + VC
+}
+
+const CATEGORIES: { id: RankingCategory; label: string; icon: any; shortLabel: string }[] = [
+  { id: 'geral', label: 'Ranking Geral', icon: Trophy, shortLabel: 'Geral' },
+  { id: 'pontos', label: 'Ranking Pontos', icon: Zap, shortLabel: 'Pontos' },
+  { id: 'artilheiro', label: 'Artilheiro', icon: Flame, shortLabel: 'Gols' },
+  { id: 'assistente', label: 'Assistente', icon: Target, shortLabel: 'Assists' },
+  { id: 'ralabosta', label: 'Ralabosta', icon: ShieldAlert, shortLabel: 'Ralabosta' },
+  { id: 'cartoes', label: 'Mais Cartão', icon: Award, shortLabel: 'Cartões' },
+];
+
 const Ranking: React.FC = () => {
-  const { state } = useAppContext();
+  const { state, updateState } = useAppContext();
+  const { currentOrganization } = useOrganization();
+  const organizationId = currentOrganization?.id;
+
+  const [activeCategory, setActiveCategory] = useState<RankingCategory>('geral');
   const [isExpanded, setIsExpanded] = useState(false);
 
-  // Only mensalistas in ranking
-  const mensalistas = state.players.filter(p => p.category === 'mensalista');
-  
-  // Sort by total points. For simplicity in the prototype it sorted by goals, 
-  // but let's calculate total points based on the same logic used in stats.
-  const calculateTotalPoints = (p: typeof mensalistas[0]) => {
-    // Logic from original code: goals * 1 + assists * 1 - cards * 1 + placement points
-    // Since the prototype saved goals/assists directly to player but we need real points...
-    // The prototype actually just used `p.goals` for points in the renderRankings!
-    // "sorted = [...mensalistas].sort((a,b) => b.goals - a.goals)"
-    // Let's stick to the prototype's exact behavior to not break expectations.
-    return p.goals; 
-  };
+  // Sincronizar histórico atualizado do Supabase ao abrir o Ranking
+  useEffect(() => {
+    if (!organizationId) return;
+    matchService.getMatchHistoryFromSupabase(organizationId).then(dbMatches => {
+      if (dbMatches && dbMatches.length > 0) {
+        const recalculatedPlayers = matchService.recalculatePlayerTotalsFromHistory(state.players, dbMatches);
+        updateState({
+          history: dbMatches,
+          players: recalculatedPlayers
+        });
+      }
+    });
+  }, [organizationId]);
 
-  const sortedPlayers = [...mensalistas].sort((a, b) => calculateTotalPoints(b) - calculateTotalPoints(a));
+  // Calcular todas as estatísticas consolidadas por jogador a partir do histórico de partidas
+  const computedPlayerStats = useMemo<PlayerRankingStats[]>(() => {
+    const history = state.history || [];
+    const playersMap = new Map<string, PlayerRankingStats>();
 
-  const top1 = sortedPlayers[0] || { name: '--', goals: 0, photo: '' };
-  const top2 = sortedPlayers[1] || { name: '--', goals: 0, photo: '' };
-  const top3 = sortedPlayers[2] || { name: '--', goals: 0, photo: '' };
+    // Inicializar com todos os mensalistas (ou jogadores cadastrados)
+    state.players.forEach(p => {
+      if (p.category === 'mensalista' || !p.category) {
+        playersMap.set(p.id, {
+          id: p.id,
+          name: p.name,
+          photo: p.photo,
+          category: p.category || 'mensalista',
+          matches: 0,
+          goals: 0,
+          assists: 0,
+          champion: 0,
+          vice: 0,
+          ralabosta: 0,
+          yellowCards: 0,
+          blueCards: 0,
+          redCards: 0,
+          totalCards: 0,
+          points: 0
+        });
+      }
+    });
 
+    // Percorrer todas as partidas finalizadas para extrair dados reais
+    history.forEach(match => {
+      const placements = match.placements || {};
+      const totalTeams = match.teams ? match.teams.length : 4;
+
+      if (match.teams && match.playerStats) {
+        match.teams.forEach(t => {
+          const teamPlace = placements[t.id];
+          const isChampion = teamPlace === 1;
+          const isVice = teamPlace === 2;
+          const isRalabosta = teamPlace === totalTeams || (teamPlace === 4 && totalTeams >= 4);
+
+          t.players.forEach(p => {
+            let stats = playersMap.get(p.id);
+            if (!stats) {
+              stats = {
+                id: p.id,
+                name: p.name,
+                photo: p.photo,
+                category: p.category || 'mensalista',
+                matches: 0,
+                goals: 0,
+                assists: 0,
+                champion: 0,
+                vice: 0,
+                ralabosta: 0,
+                yellowCards: 0,
+                blueCards: 0,
+                redCards: 0,
+                totalCards: 0,
+                points: 0
+              };
+              playersMap.set(p.id, stats);
+            }
+
+            const pMatchStats = match.playerStats[p.id] || {
+              goals: 0,
+              assists: 0,
+              yellowCards: 0,
+              blueCards: 0,
+              redCards: 0
+            };
+
+            stats.matches += 1;
+            stats.goals += (pMatchStats.goals || 0);
+            stats.assists += (pMatchStats.assists || 0);
+            stats.yellowCards += (pMatchStats.yellowCards || 0);
+            stats.blueCards += (pMatchStats.blueCards || 0);
+            stats.redCards += (pMatchStats.redCards || 0);
+            stats.totalCards += ((pMatchStats.yellowCards || 0) + (pMatchStats.blueCards || 0) + (pMatchStats.redCards || 0));
+
+            if (isChampion) stats.champion += 1;
+            if (isVice) stats.vice += 1;
+            if (isRalabosta) stats.ralabosta += 1;
+          });
+        });
+      }
+    });
+
+    // Calcular os Pontos de cada jogador conforme a fórmula oficial:
+    // Pontos = (Campeão x 3) + Gols + Assistências + Vice
+    playersMap.forEach(stats => {
+      stats.points = (stats.champion * 3) + stats.goals + stats.assists + stats.vice;
+    });
+
+    return Array.from(playersMap.values());
+  }, [state.history, state.players]);
+
+  // Ordenar lista de acordo com o Ranking selecionado
+  const sortedPlayers = useMemo(() => {
+    const list = [...computedPlayerStats];
+
+    switch (activeCategory) {
+      case 'geral':
+      case 'pontos':
+        return list.sort((a, b) => {
+          if (b.points !== a.points) return b.points - a.points;
+          if (b.goals !== a.goals) return b.goals - a.goals;
+          if (b.champion !== a.champion) return b.champion - a.champion;
+          return b.matches - a.matches;
+        });
+
+      case 'artilheiro':
+        return list.sort((a, b) => {
+          if (b.goals !== a.goals) return b.goals - a.goals;
+          if (b.assists !== a.assists) return b.assists - a.assists;
+          return a.matches - b.matches;
+        });
+
+      case 'assistente':
+        return list.sort((a, b) => {
+          if (b.assists !== a.assists) return b.assists - a.assists;
+          if (b.goals !== a.goals) return b.goals - a.goals;
+          return a.matches - b.matches;
+        });
+
+      case 'ralabosta':
+        return list.sort((a, b) => {
+          if (b.ralabosta !== a.ralabosta) return b.ralabosta - a.ralabosta;
+          return b.matches - a.matches;
+        });
+
+      case 'cartoes':
+        return list.sort((a, b) => {
+          if (b.totalCards !== a.totalCards) return b.totalCards - a.totalCards;
+          if (b.redCards !== a.redCards) return b.redCards - a.redCards;
+          if (b.blueCards !== a.blueCards) return b.blueCards - a.blueCards;
+          return b.yellowCards - a.yellowCards;
+        });
+
+      default:
+        return list;
+    }
+  }, [computedPlayerStats, activeCategory]);
+
+  const top1 = sortedPlayers[0] || null;
+  const top2 = sortedPlayers[1] || null;
+  const top3 = sortedPlayers[2] || null;
   const restList = sortedPlayers.slice(3);
 
-  const formatName = (name: string) => name.split(' ')[0] || '--';
+  // Obter valor numérico principal para o pódio conforme a categoria
+  const getPrimaryStatDisplay = (p: PlayerRankingStats | null) => {
+    if (!p) return '--';
+    switch (activeCategory) {
+      case 'geral':
+      case 'pontos':
+        return `${p.points} pts`;
+      case 'artilheiro':
+        return `${p.goals} ${p.goals === 1 ? 'gol' : 'gols'}`;
+      case 'assistente':
+        return `${p.assists} ${p.assists === 1 ? 'assist.' : 'assist.'}`;
+      case 'ralabosta':
+        return `${p.ralabosta} ${p.ralabosta === 1 ? 'RB' : 'RB'}`;
+      case 'cartoes':
+        return `${p.totalCards} ${p.totalCards === 1 ? 'cartão' : 'cartões'}`;
+      default:
+        return `${p.points} pts`;
+    }
+  };
+
+  const formatFirstName = (name?: string) => {
+    if (!name) return '--';
+    return name.split(' ')[0];
+  };
 
   return (
-    <div className="space-y-5 pb-20">
-      <div>
-        <h1 className="text-xl font-black text-white uppercase tracking-wider">Ranking Geral dos Atletas</h1>
-        <p className="text-xs text-slate-400">Exclusivo de partidas finalizadas (Mensalistas).</p>
+    <div className="space-y-5 pb-24 max-w-2xl mx-auto px-1 sm:px-2">
+      
+      {/* 1. CABEÇALHO SUPERIOR DA TELA */}
+      <div className="flex justify-between items-center pt-1">
+        <div>
+          <h1 className="text-xl font-black text-white uppercase tracking-wider flex items-center gap-2">
+            <Trophy className="w-5 h-5 text-yellow-400" />
+            <span>Rankings</span>
+          </h1>
+          <p className="text-xs text-slate-400 flex items-center gap-1.5 mt-0.5">
+            <Calendar className="w-3.5 h-3.5 text-cyan-400" />
+            <span className="font-semibold text-cyan-400">Temporada 2026</span>
+            <span>•</span>
+            <span>Atualizado em tempo real</span>
+          </p>
+        </div>
       </div>
 
-      <div className="neon-card p-4 rounded-2xl space-y-4 border border-neon-cyan/40">
-        <div className="flex justify-between items-center border-b border-white/10 pb-2">
-          <span className="font-bold text-xs text-neon-cyan uppercase">🏆 Pódio Geral</span>
-          <button 
-            type="button" 
-            onClick={() => setIsExpanded(!isExpanded)} 
-            className="text-[10px] bg-dark-950 text-neon-cyan px-2.5 py-1 rounded-lg border border-white/10 font-bold hover:bg-neon-cyan/20 cursor-pointer transition"
-          >
-            {isExpanded ? 'Encolher ▴' : 'Expandir ▾'}
-          </button>
-        </div>
+      {/* 2. BARRA DE SELEÇÃO DAS 6 CATEGORIAS DE RANKING */}
+      <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-none -mx-1 px-1 select-none">
+        {CATEGORIES.map(cat => {
+          const Icon = cat.icon;
+          const isActive = activeCategory === cat.id;
 
-        {/* PÓDIO (3º ESQUERDA, 1º CENTRO MAIOR, 2º DIREITA) */}
-        <div className="grid grid-cols-3 gap-2 items-end pt-2 pb-1 text-center">
-          {/* 3º LUGAR */}
-          <div className="flex flex-col items-center gap-1">
-            <div className="w-14 h-14 rounded-full border-2 border-amber-600 shadow-[0_0_10px_#d97706] overflow-hidden bg-dark-950">
-              <img src={top3.photo || DEFAULT_PLAYER_PHOTO} alt="3rd" className="w-full h-full object-cover" />
-            </div>
-            <span className="text-[10px] font-bold text-amber-500 uppercase block">3º Lugar</span>
-            <span className="text-xs font-bold text-white truncate w-full">{formatName(top3.name)}</span>
-            <span className="text-[10px] font-black text-neon-cyan">{calculateTotalPoints(top3)} pts</span>
+          return (
+            <button
+              key={cat.id}
+              type="button"
+              onClick={() => setActiveCategory(cat.id)}
+              className={clsx(
+                "px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-2 transition-all cursor-pointer border shadow-sm flex-shrink-0",
+                isActive
+                  ? "bg-cyan-500/15 text-cyan-400 border-cyan-500/50 shadow-[0_0_12px_rgba(6,182,212,0.25)]"
+                  : "bg-dark-900/90 text-slate-400 border-white/10 hover:border-white/20 hover:text-white"
+              )}
+            >
+              <Icon className={clsx("w-3.5 h-3.5", isActive ? "text-cyan-400" : "text-slate-400")} />
+              <span>{cat.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* 3. CARD PRINCIPAL DO RANKING ATIVO */}
+      <div className="neon-card p-4 sm:p-5 rounded-2xl space-y-5 border border-white/10 bg-gradient-to-b from-[#0b0f1d] via-[#090d1a] to-dark-950 shadow-xl relative overflow-hidden">
+        
+        {/* Título & Badge de Fórmula (no Ranking Pontos) */}
+        <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-2 border-b border-white/5 pb-3">
+          <div>
+            <span className="text-[10px] font-black text-cyan-400 uppercase tracking-wider block">
+              {CATEGORIES.find(c => c.id === activeCategory)?.label}
+            </span>
+            <span className="text-base font-extrabold text-white">
+              {activeCategory === 'geral' && 'Classificação Geral dos Atletas'}
+              {activeCategory === 'pontos' && 'Pontuação Oficial'}
+              {activeCategory === 'artilheiro' && 'Artilharia da Temporada'}
+              {activeCategory === 'assistente' && 'Líderes em Assistências'}
+              {activeCategory === 'ralabosta' && 'Troféu Ralabosta (Último Lugar)'}
+              {activeCategory === 'cartoes' && 'Disciplina & Cartões'}
+            </span>
           </div>
 
-          {/* 1º LUGAR (CENTRAL DESTAQUE) */}
-          <div className="flex flex-col items-center gap-1 -mt-4 relative z-10">
-            <div className="w-18 h-18 sm:w-20 sm:h-20 rounded-full border-2 border-yellow-400 shadow-[0_0_15px_#ffd700] overflow-hidden bg-dark-950 relative">
-              <img src={top1.photo || DEFAULT_PLAYER_PHOTO} alt="1st" className="w-full h-full object-cover" />
-            </div>
-            <span className="text-xs font-black text-yellow-400 uppercase block mt-1">1º Lugar 👑</span>
-            <span className="text-sm font-black text-white truncate w-full">{formatName(top1.name)}</span>
-            <span className="text-xs font-black text-neon-cyan">{calculateTotalPoints(top1)} pts</span>
-          </div>
-
-          {/* 2º LUGAR */}
-          <div className="flex flex-col items-center gap-1">
-            <div className="w-14 h-14 rounded-full border-2 border-slate-300 shadow-[0_0_10px_#cbd5e1] overflow-hidden bg-dark-950">
-              <img src={top2.photo || DEFAULT_PLAYER_PHOTO} alt="2nd" className="w-full h-full object-cover" />
-            </div>
-            <span className="text-[10px] font-bold text-slate-300 uppercase block">2º Lugar</span>
-            <span className="text-xs font-bold text-white truncate w-full">{formatName(top2.name)}</span>
-            <span className="text-[10px] font-black text-neon-cyan">{calculateTotalPoints(top2)} pts</span>
-          </div>
-        </div>
-
-        {/* LISTA COMPLETA */}
-        <div className={clsx("border-t border-white/10 pt-2 transition-all", isExpanded ? "block" : "hidden")}>
-          {restList.length === 0 ? (
-            <div className="text-center text-xs text-slate-500 py-4">Não há mais jogadores no ranking.</div>
-          ) : (
-            <div className="space-y-1">
-              {restList.map((p, idx) => (
-                <div key={p.id} className="p-2.5 flex justify-between items-center text-xs bg-dark-900 rounded-lg">
-                  <div className="flex items-center gap-3">
-                    <span className="text-slate-400 font-bold w-4 text-right">{idx + 4}º</span>
-                    <img src={p.photo || DEFAULT_PLAYER_PHOTO} alt="Foto" className="w-6 h-6 rounded-full object-cover border border-white/10" />
-                    <span className="text-white font-bold">{p.name}</span>
-                  </div>
-                  <span className="text-neon-cyan font-black">{calculateTotalPoints(p)} pts</span>
-                </div>
-              ))}
+          {/* Badge da Fórmula Oficial */}
+          {activeCategory === 'pontos' && (
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-[10px] font-black tracking-wide shadow-sm">
+              <Zap className="w-3 h-3 text-cyan-400" />
+              <span>CP x3 + GO + AS + VC</span>
             </div>
           )}
         </div>
+
+        {/* 4. PÓDIO TOP 3 (2º À ESQUERDA, 1º NO CENTRO MAIOR, 3º À DIREITA) */}
+        <div className="grid grid-cols-3 gap-2 sm:gap-4 items-end pt-4 pb-2 text-center">
+          
+          {/* 2º LUGAR (PRATA) */}
+          <div className="flex flex-col items-center gap-1.5">
+            <div className="w-16 h-16 sm:w-18 sm:h-18 rounded-full border-2 border-slate-300 shadow-[0_0_14px_rgba(203,213,225,0.35)] overflow-hidden bg-dark-900 relative">
+              <img 
+                src={top2?.photo || DEFAULT_PLAYER_PHOTO} 
+                alt={top2?.name || '2nd'} 
+                className="w-full h-full object-cover" 
+              />
+            </div>
+            <span className="text-[10px] font-black text-slate-300 uppercase block tracking-wider mt-0.5">
+              2º Lugar 🥈
+            </span>
+            <span className="text-xs font-bold text-white truncate max-w-[85px] sm:max-w-[110px]">
+              {formatFirstName(top2?.name)}
+            </span>
+            <span className="text-xs sm:text-sm font-black text-cyan-400">
+              {getPrimaryStatDisplay(top2)}
+            </span>
+          </div>
+
+          {/* 1º LUGAR (OURO COM COROA NO CENTRO) */}
+          <div className="flex flex-col items-center gap-1.5 -mt-6 relative z-10">
+            <Crown className="w-6 h-6 text-yellow-400 animate-bounce -mb-1 filter drop-shadow-[0_0_8px_rgba(250,204,21,0.6)]" />
+            <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full border-3 border-yellow-400 shadow-[0_0_22px_rgba(250,204,21,0.5)] overflow-hidden bg-dark-900 relative">
+              <img 
+                src={top1?.photo || DEFAULT_PLAYER_PHOTO} 
+                alt={top1?.name || '1st'} 
+                className="w-full h-full object-cover" 
+              />
+            </div>
+            <span className="text-xs font-black text-yellow-400 uppercase block tracking-wider mt-1">
+              1º Lugar 👑
+            </span>
+            <span className="text-sm font-extrabold text-white truncate max-w-[95px] sm:max-w-[130px]">
+              {formatFirstName(top1?.name)}
+            </span>
+            <span className="text-sm sm:text-base font-black text-yellow-400 drop-shadow-[0_0_8px_rgba(250,204,21,0.3)]">
+              {getPrimaryStatDisplay(top1)}
+            </span>
+          </div>
+
+          {/* 3º LUGAR (BRONZE) */}
+          <div className="flex flex-col items-center gap-1.5">
+            <div className="w-16 h-16 sm:w-18 sm:h-18 rounded-full border-2 border-amber-600 shadow-[0_0_14px_rgba(217,119,6,0.35)] overflow-hidden bg-dark-900 relative">
+              <img 
+                src={top3?.photo || DEFAULT_PLAYER_PHOTO} 
+                alt={top3?.name || '3rd'} 
+                className="w-full h-full object-cover" 
+              />
+            </div>
+            <span className="text-[10px] font-black text-amber-500 uppercase block tracking-wider mt-0.5">
+              3º Lugar 🥉
+            </span>
+            <span className="text-xs font-bold text-white truncate max-w-[85px] sm:max-w-[110px]">
+              {formatFirstName(top3?.name)}
+            </span>
+            <span className="text-xs sm:text-sm font-black text-cyan-400">
+              {getPrimaryStatDisplay(top3)}
+            </span>
+          </div>
+
+        </div>
+
+        {/* 5. BOTÃO EXPANSÍVEL: "Ver restante dos jogadores" */}
+        <div className="pt-2 border-t border-white/5">
+          <button
+            type="button"
+            onClick={() => setIsExpanded(!isExpanded)}
+            className="w-full py-3 px-4 rounded-xl bg-dark-900/80 hover:bg-dark-850 border border-white/10 text-cyan-400 text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer shadow-sm group"
+          >
+            <span>{isExpanded ? 'Recolher lista dos jogadores' : `Ver restante dos jogadores (${restList.length})`}</span>
+            {isExpanded ? (
+              <ChevronUp className="w-4 h-4 text-cyan-400 group-hover:-translate-y-0.5 transition-transform" />
+            ) : (
+              <ChevronDown className="w-4 h-4 text-cyan-400 group-hover:translate-y-0.5 transition-transform" />
+            )}
+          </button>
+        </div>
+
+        {/* 6. LISTA EXPANDIDA DOS DEMAIS JOGADORES (DO 4º LUGAR EM DIANTE) */}
+        {isExpanded && (
+          <div className="space-y-2 pt-2 animate-fadeIn">
+            
+            {restList.length === 0 ? (
+              <div className="text-center text-xs text-slate-500 py-6">
+                Não há mais jogadores registrados com partidas finalizadas.
+              </div>
+            ) : (
+              <>
+                {/* Cabeçalho das Colunas Específicas por Categoria */}
+                <div className="flex justify-between items-center text-[10px] font-black text-slate-500 uppercase tracking-wider px-3 pb-1 border-b border-white/5">
+                  <div className="flex items-center gap-2">
+                    <span className="w-5 text-center">#</span>
+                    <span>Jogador</span>
+                  </div>
+
+                  {/* Colunas específicas */}
+                  <div className="flex items-center gap-2 sm:gap-3 text-right">
+                    {activeCategory === 'geral' && (
+                      <>
+                        <span className="w-6 sm:w-7 text-center">JG</span>
+                        <span className="w-6 sm:w-7 text-center">GO</span>
+                        <span className="w-6 sm:w-7 text-center">AS</span>
+                        <span className="w-6 sm:w-7 text-center">CP</span>
+                        <span className="w-6 sm:w-7 text-center">VC</span>
+                        <span className="w-6 sm:w-7 text-center">RB</span>
+                        <span className="w-8 sm:w-9 text-center text-cyan-400">PT</span>
+                      </>
+                    )}
+
+                    {/* RANKING PONTOS: JOGOS | PONTOS */}
+                    {activeCategory === 'pontos' && (
+                      <>
+                        <span className="w-14 sm:w-16 text-center">JOGOS</span>
+                        <span className="w-16 sm:w-18 text-center text-cyan-400">PONTOS</span>
+                      </>
+                    )}
+
+                    {/* RANKING ARTILHEIRO: JOGOS | GOLS */}
+                    {activeCategory === 'artilheiro' && (
+                      <>
+                        <span className="w-14 sm:w-16 text-center">JOGOS</span>
+                        <span className="w-14 sm:w-16 text-center text-cyan-400">GOLS</span>
+                      </>
+                    )}
+
+                    {/* RANKING ASSISTENTE: JOGOS | ASSISTÊNCIAS */}
+                    {activeCategory === 'assistente' && (
+                      <>
+                        <span className="w-14 sm:w-16 text-center">JOGOS</span>
+                        <span className="w-24 sm:w-28 text-center text-cyan-400">ASSISTÊNCIAS</span>
+                      </>
+                    )}
+
+                    {/* RANKING RALABOSTA: JOGOS | RALABOSTA */}
+                    {activeCategory === 'ralabosta' && (
+                      <>
+                        <span className="w-14 sm:w-16 text-center">JOGOS</span>
+                        <span className="w-20 sm:w-24 text-center text-red-400">RALABOSTA</span>
+                      </>
+                    )}
+
+                    {/* RANKING MAIS CARTÃO: JOGOS | AMARELO | AZUL | VERMELHO */}
+                    {activeCategory === 'cartoes' && (
+                      <>
+                        <span className="w-12 sm:w-14 text-center">JOGOS</span>
+                        <span className="w-14 sm:w-16 text-center text-yellow-400">AMARELO</span>
+                        <span className="w-12 sm:w-14 text-center text-blue-400">AZUL</span>
+                        <span className="w-16 sm:w-18 text-center text-red-400">VERMELHO</span>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {/* Linhas dos Jogadores */}
+                {restList.map((p, idx) => (
+                  <div
+                    key={p.id}
+                    className="p-2.5 sm:p-3 rounded-xl bg-dark-900/90 border border-white/5 hover:border-white/10 flex justify-between items-center text-xs transition"
+                  >
+                    {/* Identidade do Jogador (# + Foto + Nome) */}
+                    <div className="flex items-center gap-2.5 min-w-0 pr-2">
+                      <span className="text-slate-400 font-bold text-xs w-5 text-center flex-shrink-0">
+                        {idx + 4}º
+                      </span>
+                      <div className="w-8 h-8 rounded-full border border-white/10 overflow-hidden flex-shrink-0 bg-dark-950">
+                        <img 
+                          src={p.photo || DEFAULT_PLAYER_PHOTO} 
+                          alt={p.name} 
+                          className="w-full h-full object-cover" 
+                        />
+                      </div>
+                      <span className="font-bold text-white truncate">
+                        {p.name}
+                      </span>
+                    </div>
+
+                    {/* Dados das Colunas */}
+                    <div className="flex items-center gap-2 sm:gap-3 text-right flex-shrink-0">
+                      
+                      {/* RANKING GERAL: JG | GO | AS | CP | VC | RB | PT (INALTERADO) */}
+                      {activeCategory === 'geral' && (
+                        <>
+                          <span className="w-6 sm:w-7 text-center text-slate-400 font-semibold">{p.matches}</span>
+                          <span className="w-6 sm:w-7 text-center text-slate-300 font-bold">{p.goals}</span>
+                          <span className="w-6 sm:w-7 text-center text-slate-300 font-bold">{p.assists}</span>
+                          <span className="w-6 sm:w-7 text-center text-yellow-400 font-black">{p.champion}</span>
+                          <span className="w-6 sm:w-7 text-center text-slate-300 font-semibold">{p.vice}</span>
+                          <span className="w-6 sm:w-7 text-center text-red-400 font-semibold">{p.ralabosta}</span>
+                          <span className="w-8 sm:w-9 text-center text-cyan-400 font-black text-xs">{p.points}</span>
+                        </>
+                      )}
+
+                      {/* RANKING PONTOS: JOGOS | PONTOS (Apenas números) */}
+                      {activeCategory === 'pontos' && (
+                        <>
+                          <span className="w-14 sm:w-16 text-center text-slate-400 font-semibold">{p.matches}</span>
+                          <span className="w-16 sm:w-18 text-center text-cyan-400 font-black text-xs sm:text-sm">{p.points}</span>
+                        </>
+                      )}
+
+                      {/* RANKING ARTILHEIRO: JOGOS | GOLS (Apenas números) */}
+                      {activeCategory === 'artilheiro' && (
+                        <>
+                          <span className="w-14 sm:w-16 text-center text-slate-400 font-semibold">{p.matches}</span>
+                          <span className="w-14 sm:w-16 text-center text-cyan-400 font-black text-xs sm:text-sm">{p.goals}</span>
+                        </>
+                      )}
+
+                      {/* RANKING ASSISTENTE: JOGOS | ASSISTÊNCIAS (Apenas números) */}
+                      {activeCategory === 'assistente' && (
+                        <>
+                          <span className="w-14 sm:w-16 text-center text-slate-400 font-semibold">{p.matches}</span>
+                          <span className="w-24 sm:w-28 text-center text-cyan-400 font-black text-xs sm:text-sm">{p.assists}</span>
+                        </>
+                      )}
+
+                      {/* RANKING RALABOSTA: JOGOS | RALABOSTA (Apenas números) */}
+                      {activeCategory === 'ralabosta' && (
+                        <>
+                          <span className="w-14 sm:w-16 text-center text-slate-400 font-semibold">{p.matches}</span>
+                          <span className="w-20 sm:w-24 text-center text-red-400 font-black text-xs sm:text-sm">{p.ralabosta}</span>
+                        </>
+                      )}
+
+                      {/* RANKING MAIS CARTÃO: JOGOS | AMARELO | AZUL | VERMELHO (Apenas números) */}
+                      {activeCategory === 'cartoes' && (
+                        <>
+                          <span className="w-12 sm:w-14 text-center text-slate-400 font-semibold">{p.matches}</span>
+                          <span className="w-14 sm:w-16 text-center text-yellow-400 font-black">{p.yellowCards}</span>
+                          <span className="w-12 sm:w-14 text-center text-blue-400 font-black">{p.blueCards}</span>
+                          <span className="w-16 sm:w-18 text-center text-red-400 font-black">{p.redCards}</span>
+                        </>
+                      )}
+
+                    </div>
+                  </div>
+                ))}
+              </>
+            )}
+
+          </div>
+        )}
+
       </div>
+
     </div>
   );
 };

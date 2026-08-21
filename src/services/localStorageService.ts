@@ -5,7 +5,7 @@ const STORAGE_KEY = 'crmfut_local_state_v12';
 export const defaultInitialState: AppState = {
   isLoggedIn: false,
   tenantId: null,
-  saasPlan: 'free',
+  saasPlan: 'basico',
   role: 'ADM',
   currentFormat: 'Fut5',
   currentTeamCount: 2,

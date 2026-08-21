@@ -2,7 +2,7 @@ export type UserRole = 'ADM' | 'Membro';
 export type MatchFormat = 'Fut5' | 'Fut7' | 'Fut11';
 export type AnnouncementType = 'GRAVE' | 'IMPORTANTE' | 'NORMAL';
 export type PlayerCategory = 'mensalista' | 'diarista';
-export type PlayerPosition = 'goleiro' | 'lateral' | 'zagueiro' | 'volante' | 'meia' | 'atacante';
+export type PlayerPosition = 'goleiro' | 'zagueiro' | 'lateral' | 'volante' | 'meia' | 'ala' | 'atacante';
 
 export interface LegacyPlayer {
   id: string;
@@ -52,11 +52,18 @@ export interface Team {
 export interface MatchStats {
   id: string;
   date: string;
+  location?: string;
   format: MatchFormat;
+  status?: 'EM ANDAMENTO' | 'FINALIZADA' | 'in_progress' | 'completed';
   teams: Team[];
   playerStats: Record<string, PlayerStats>;
   placements: Record<string, number>; // teamId -> position
   diaristaPayments?: Record<string, number>;
+  totalPlayers?: number;
+  diaristasCount?: number;
+  diaristasTotalValue?: number;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface Expense {

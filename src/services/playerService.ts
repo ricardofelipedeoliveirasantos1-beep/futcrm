@@ -68,6 +68,26 @@ export const playerService = {
     return data as Player;
   },
 
+  async uploadPhoto(file: File, organizationId: string): Promise<string> {
+    const fileExt = file.name.split('.').pop();
+    const fileName = `${organizationId}/${Date.now()}_${Math.random().toString(36).substring(7)}.${fileExt}`;
+    
+    const { error: uploadError } = await supabase.storage
+      .from('players')
+      .upload(fileName, file);
+
+    if (uploadError) {
+      console.error('Erro ao fazer upload da foto:', uploadError);
+      throw new Error('Erro ao fazer upload da foto. Verifique se a foto tem um formato compatível e se não excedeu o limite de uso.');
+    }
+
+    const { data } = supabase.storage
+      .from('players')
+      .getPublicUrl(fileName);
+
+    return data.publicUrl;
+  },
+
   async deletePlayer(id: string, organizationId: string): Promise<void> {
     const { error } = await supabase
       .from('players')

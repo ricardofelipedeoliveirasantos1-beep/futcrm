@@ -54,7 +54,7 @@ const SelectOrganization: React.FC = () => {
 
           <div className="mt-8 text-center flex justify-between items-center text-sm">
              <button
-              onClick={() => navigate('/create-org')}
+              onClick={() => navigate('/onboarding')}
               className="font-medium text-[#ccff00] hover:text-[#b3e600]"
             >
               Criar novo racha
