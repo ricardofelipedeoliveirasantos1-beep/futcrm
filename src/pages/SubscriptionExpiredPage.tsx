@@ -28,11 +28,43 @@ const SubscriptionExpiredPage: React.FC = () => {
     navigate('/dashboard');
   };
 
-  const handleSubscribe = (plan: 'basico' | 'premium') => {
-    const planName = plan === 'basico' ? 'BÁSICO (R$ 19,90/mês)' : 'PREMIUM (R$ 29,90/mês)';
-    alert(
-      `[Simulação de Desenvolvimento]\nIniciando contratação do plano ${planName} para a organização "${currentOrganization?.name || 'Seu Time'}".\n\nEm produção, este botão abre o checkout transparente via PIX/Cartão.`
-    );
+  const [loadingCheckout, setLoadingCheckout] = useState(false);
+
+  const handleSubscribe = async (plan: 'basico' | 'premium') => {
+    if (!currentOrganization) return;
+    setLoadingCheckout(true);
+    setError(null);
+    try {
+      const { data: session } = await supabase.auth.getSession();
+      if (!session?.session?.access_token) throw new Error('Não autenticado');
+
+      const response = await fetch(
+        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/create-checkout-session`,
+        {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${session.session.access_token}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            organizationId: currentOrganization.id,
+            plan
+          })
+        }
+      );
+
+      const data = await response.json();
+      if (data.error) throw new Error(data.error);
+      if (data.url) {
+        window.location.assign(data.url);
+      } else {
+        throw new Error('URL de checkout não retornada');
+      }
+    } catch (err: any) {
+      setError(err.message || 'Erro ao iniciar checkout.');
+    } finally {
+      setLoadingCheckout(false);
+    }
   };
 
   // Modo Teste Local (exclusivo para localhost/desenvolvimento)
@@ -206,14 +238,19 @@ const SubscriptionExpiredPage: React.FC = () => {
 
             <button
               type="button"
+              disabled={loadingCheckout}
               onClick={(e) => {
                 e.stopPropagation();
                 handleSubscribe('basico');
               }}
-              className="mt-6 w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 text-white font-bold text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer"
+              className="mt-6 w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 text-white font-bold text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70 disabled:cursor-wait"
             >
-              <span>ASSINAR BÁSICO</span>
-              <ArrowRight className="w-3.5 h-3.5 text-blue-400" />
+              {loadingCheckout && selectedPlan === 'basico' ? (
+                <RefreshCw className="w-3.5 h-3.5 animate-spin text-blue-400" />
+              ) : (
+                <ArrowRight className="w-3.5 h-3.5 text-blue-400" />
+              )}
+              <span>{loadingCheckout && selectedPlan === 'basico' ? 'AGUARDE...' : 'ASSINAR BÁSICO'}</span>
             </button>
           </div>
 
@@ -266,14 +303,19 @@ const SubscriptionExpiredPage: React.FC = () => {
 
             <button
               type="button"
+              disabled={loadingCheckout}
               onClick={(e) => {
                 e.stopPropagation();
                 handleSubscribe('premium');
               }}
-              className="mt-6 w-full py-3 rounded-xl bg-gradient-to-r from-yellow-500 to-amber-500 hover:from-yellow-400 hover:to-amber-400 text-slate-950 font-black text-xs uppercase tracking-wider transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
+              className="mt-6 w-full py-3 rounded-xl bg-gradient-to-r from-yellow-500 to-amber-500 hover:from-yellow-400 hover:to-amber-400 text-slate-950 font-black text-xs uppercase tracking-wider transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70 disabled:cursor-wait"
             >
-              <span>ASSINAR PREMIUM</span>
-              <Crown className="w-3.5 h-3.5" />
+              {loadingCheckout && selectedPlan === 'premium' ? (
+                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Crown className="w-3.5 h-3.5" />
+              )}
+              <span>{loadingCheckout && selectedPlan === 'premium' ? 'AGUARDE...' : 'ASSINAR PREMIUM'}</span>
             </button>
           </div>
 

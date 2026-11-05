@@ -2,7 +2,7 @@ import React from 'react';
 import type { Player } from '../../types';
 import clsx from 'clsx';
 import { Power, MoreVertical } from 'lucide-react';
-import { POSITION_COLORS } from '../../utils/positionColors';
+import { POSITION_COLORS, getPositionLabel } from '../../utils/positionColors';
 
 interface PlayerCardProps {
   player: Player;
@@ -69,7 +69,7 @@ const PlayerCard: React.FC<PlayerCardProps> = ({ player, onEdit, onToggleCategor
           className={clsx("truncate capitalize font-bold", POSITION_COLORS[player.position?.toLowerCase() || '']?.text || "text-slate-400")}
           style={{ fontSize: 13, marginTop: 1 }}
         >
-          {player.position || 'Sem posição'}
+          {getPositionLabel(player.position)}
         </p>
         <p
           className="truncate uppercase"

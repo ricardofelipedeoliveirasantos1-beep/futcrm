@@ -2,7 +2,18 @@ export type UserRole = 'ADM' | 'Membro';
 export type MatchFormat = 'Fut5' | 'Fut7' | 'Fut11';
 export type AnnouncementType = 'GRAVE' | 'IMPORTANTE' | 'NORMAL';
 export type PlayerCategory = 'mensalista' | 'diarista';
-export type PlayerPosition = 'goleiro' | 'zagueiro' | 'lateral' | 'volante' | 'meia' | 'ala' | 'atacante';
+export type PlayerPosition = 
+  | 'goleiro' 
+  | 'fixo' 
+  | 'fixo (zaga)' 
+  | 'zagueiro' 
+  | 'lateral' 
+  | 'volante' 
+  | 'meia' 
+  | 'ala' 
+  | 'pivo' 
+  | 'atacante' 
+  | string;
 
 export interface LegacyPlayer {
   id: string;
@@ -18,6 +29,7 @@ export interface LegacyPlayer {
   yellowCards: number;
   blueCards: number;
   redCards: number;
+  birth_date?: string | null;
 }
 
 export interface Player {
@@ -29,8 +41,10 @@ export interface Player {
   category: PlayerCategory | string | null;
   daily_value: number;
   photo_url: string | null;
+  birth_date?: string | null;
+  game_format?: MatchFormat;
   created_at: string;
-  updated_at: string;
+  updated_at?: string;
 }
 
 export interface PlayerStats {
@@ -54,7 +68,7 @@ export interface MatchStats {
   date: string;
   location?: string;
   format: MatchFormat;
-  status?: 'EM ANDAMENTO' | 'FINALIZADA' | 'in_progress' | 'completed';
+  status?: 'scheduled' | 'in_progress' | 'finished';
   teams: Team[];
   playerStats: Record<string, PlayerStats>;
   placements: Record<string, number>; // teamId -> position
@@ -81,6 +95,9 @@ export interface Announcement {
   title: string;
   content: string;
   type: AnnouncementType;
+  organization_id?: string;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface MonthlyPayment {

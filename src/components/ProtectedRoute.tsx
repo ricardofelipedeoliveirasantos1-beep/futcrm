@@ -5,7 +5,7 @@ import { useOrganization } from '../store/OrganizationContext';
 
 const ProtectedRoute: React.FC = () => {
   const { user, loading: authLoading } = useAuth();
-  const { currentOrganization, organizations, loading: orgLoading, switchOrganization } = useOrganization();
+  const { currentOrganization, organizations, loading: orgLoading, switchOrganization, isSuperAdmin } = useOrganization();
   const location = useLocation();
 
   if (authLoading || orgLoading) {
@@ -24,7 +24,11 @@ const ProtectedRoute: React.FC = () => {
   }
 
   // Se o usuário não tem nenhuma organização, vai direto para o onboarding
+  // (A menos que seja Super ADM, que pode ir direto para o painel /super-admin)
   if (organizations.length === 0) {
+    if (isSuperAdmin) {
+      return <Navigate to="/super-admin" replace />;
+    }
     return <Navigate to="/onboarding" replace />;
   }
 
@@ -33,6 +37,9 @@ const ProtectedRoute: React.FC = () => {
     if (organizations.length === 1) {
       switchOrganization(organizations[0].organization_id);
     } else {
+      if (isSuperAdmin) {
+        return <Navigate to="/super-admin" replace />;
+      }
       return <Navigate to="/select-org" replace />;
     }
   }

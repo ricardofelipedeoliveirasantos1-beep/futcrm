@@ -1,32 +1,73 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { useAuth } from '../store/AuthContext';
+import { getAuthErrorMessage } from '../utils/authErrors';
+
+// Verificação de ambiente seguro para desenvolvimento / homologação local
+const isDevEnvironment = () => {
+  return (
+    import.meta.env.DEV ||
+    (typeof window !== 'undefined' &&
+      (window.location.hostname === 'localhost' ||
+        window.location.hostname === '127.0.0.1' ||
+        window.location.hostname.endsWith('.localhost')))
+  );
+};
 
 const Login: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { loginDemo } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+
+  const isDev = isDevEnvironment();
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
 
+    const cleanEmail = email.trim().toLowerCase();
+
+    // Validação estrita do Modo de Teste Super Admin (exclusivo para dev/local)
+    if (isDev && cleanEmail === 'admin@futcrm.test') {
+      if (password === 'FutCRM@2026') {
+        const success = loginDemo(cleanEmail, password);
+        if (success) {
+          const from = location.state?.from || '/super-admin';
+          navigate(from, { replace: true });
+          return;
+        }
+      }
+      // Rejeita qualquer outra senha para o usuário de teste
+      setError('E-mail ou senha incorretos.');
+      setLoading(false);
+      return;
+    }
+
+    // Fluxo padrão via Supabase Auth
     const { error } = await supabase.auth.signInWithPassword({
       email,
       password,
     });
 
     if (error) {
-      setError('E-mail ou senha inválidos.');
+      setError(getAuthErrorMessage(error));
       setLoading(false);
     } else {
       const from = location.state?.from || '/';
       navigate(from, { replace: true });
     }
+  };
+
+  const handleAutofillDemo = () => {
+    setEmail('admin@futcrm.test');
+    setPassword('FutCRM@2026');
+    setError(null);
   };
 
   return (
@@ -129,6 +170,31 @@ const Login: React.FC = () => {
               </button>
             </div>
           </form>
+
+          {/* Card de Testes para Ambiente Local / Homologação */}
+          {isDev && (
+            <div className="mt-5 p-3.5 bg-blue-950/40 border border-blue-500/30 rounded-xl text-left">
+              <div className="flex items-center justify-between text-blue-400 font-bold text-xs mb-2">
+                <span className="flex items-center gap-1.5 uppercase tracking-wider text-[11px]">
+                  🧪 Modo de Acesso Livre (Testes)
+                </span>
+                <button
+                  type="button"
+                  onClick={handleAutofillDemo}
+                  className="text-[10px] bg-blue-600 hover:bg-blue-500 text-white font-semibold px-2 py-0.5 rounded transition cursor-pointer"
+                >
+                  Preencher
+                </button>
+              </div>
+              <div className="text-slate-300 font-mono text-[11px] space-y-1">
+                <div>E-mail: <span className="text-white font-semibold">admin@futcrm.test</span></div>
+                <div>Senha: <span className="text-white font-semibold">FutCRM@2026</span></div>
+              </div>
+              <div className="mt-2 text-[10px] text-slate-400 leading-tight">
+                Acesso Super Admin com navegação irrestrita por todas as abas e simulador de planos.
+              </div>
+            </div>
+          )}
 
           <div className="mt-6 text-center">
             <span className="text-sm text-gray-500">Novo por aqui? </span>

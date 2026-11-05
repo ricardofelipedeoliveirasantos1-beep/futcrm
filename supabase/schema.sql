@@ -58,6 +58,7 @@ CREATE TABLE players (
   category TEXT,
   daily_value NUMERIC(10,2) DEFAULT 0.00,
   photo_url TEXT,
+  birth_date DATE,
   created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL,
   updated_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL,
   UNIQUE(id, organization_id)
@@ -237,8 +238,11 @@ BEGIN
 END;
 $$;
 
--- Criação Inicial da Organização (Cria Org, Settings e Proprietário)
-CREATE OR REPLACE FUNCTION public.create_organization(org_name TEXT)
+-- Criação Inicial da Organização (Cria Org, Settings, Proprietário e Assinatura/Plano)
+CREATE OR REPLACE FUNCTION public.create_organization(
+  org_name TEXT,
+  org_plan TEXT
+)
 RETURNS UUID
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -247,15 +251,55 @@ AS $$
 DECLARE
   new_org_id UUID;
 BEGIN
-  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Não autenticado'; END IF;
-  IF trim(org_name) = '' THEN RAISE EXCEPTION 'Nome da organização inválido'; END IF;
+  -- Autenticação
+  IF auth.uid() IS NULL THEN 
+    RAISE EXCEPTION 'Não autenticado'; 
+  END IF;
+  
+  -- Validação do nome (proteção contra NULL e vazio)
+  IF org_name IS NULL OR trim(org_name) = '' THEN 
+    RAISE EXCEPTION 'Nome da organização inválido'; 
+  END IF;
+  
+  -- Validação do plano (FAIL CLOSED)
+  IF org_plan NOT IN ('basico', 'premium') THEN
+    RAISE EXCEPTION 'Plano inválido. Use "basico" ou "premium".';
+  END IF;
 
-  INSERT INTO public.organizations (name) VALUES (org_name) RETURNING id INTO new_org_id;
+  -- Criar organização com o plano escolhido
+  INSERT INTO public.organizations (name, plan_type, subscription_status, trial_ends_at) 
+  VALUES (org_name, org_plan, 'trial', now() + interval '7 days') 
+  RETURNING id INTO new_org_id;
+  
+  -- Criar configurações padrão
   INSERT INTO public.settings (organization_id) VALUES (new_org_id);
+  
+  -- Registrar proprietário
   INSERT INTO public.organization_members (organization_id, user_id, role)
   VALUES (new_org_id, auth.uid(), 'proprietario');
   
+  -- Criar subscription com o MESMO plano
+  INSERT INTO public.subscriptions (
+    organization_id, plan_type, status, 
+    current_period_start, current_period_end, cancel_at_period_end
+  )
+  VALUES (new_org_id, org_plan, 'trial', now(), now() + interval '7 days', false);
+
   RETURN new_org_id;
+END;
+$$;
+
+-- Wrapper de compatibilidade que cria Básico se plano não for especificado
+CREATE OR REPLACE FUNCTION public.create_organization(
+  org_name TEXT
+)
+RETURNS UUID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  RETURN public.create_organization(org_name, 'basico');
 END;
 $$;
 
@@ -267,6 +311,10 @@ GRANT EXECUTE ON FUNCTION public.is_org_member(UUID) TO authenticated;
 REVOKE EXECUTE ON FUNCTION public.get_org_role(UUID) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION public.get_org_role(UUID) FROM anon;
 GRANT EXECUTE ON FUNCTION public.get_org_role(UUID) TO authenticated;
+
+REVOKE EXECUTE ON FUNCTION public.create_organization(TEXT, TEXT) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION public.create_organization(TEXT, TEXT) FROM anon;
+GRANT EXECUTE ON FUNCTION public.create_organization(TEXT, TEXT) TO authenticated;
 
 REVOKE EXECUTE ON FUNCTION public.create_organization(TEXT) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION public.create_organization(TEXT) FROM anon;

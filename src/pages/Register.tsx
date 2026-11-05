@@ -1,18 +1,29 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../store/AuthContext';
+import { getAuthErrorMessage } from '../utils/authErrors';
 
 const Register: React.FC = () => {
   const [name, setName] = useState('');
+  const [organizationName, setOrganizationName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const [resendLoading, setResendLoading] = useState(false);
+  const [resendMessage, setResendMessage] = useState<string | null>(null);
+  const [resendCountdown, setResendCountdown] = useState(0);
+
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth();
+
+  // Obter e validar o plano selecionado inicialmente
+  const rawPlan = location.state?.plan;
+  const selectedPlan: 'basico' | 'premium' = (rawPlan === 'basico' || rawPlan === 'premium') ? rawPlan : 'basico';
 
   // Se já estiver logado, encaminha para onboarding
   React.useEffect(() => {
@@ -21,10 +32,32 @@ const Register: React.FC = () => {
     }
   }, [user, navigate]);
 
+  React.useEffect(() => {
+    let timer: any;
+    if (resendCountdown > 0) {
+      timer = setInterval(() => {
+        setResendCountdown((prev) => prev - 1);
+      }, 1000);
+    }
+    return () => clearInterval(timer);
+  }, [resendCountdown]);
+
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
+
+    if (!name.trim()) {
+      setError('Por favor, informe seu nome.');
+      setLoading(false);
+      return;
+    }
+
+    if (!organizationName.trim()) {
+      setError('Por favor, informe o nome do seu time/racha.');
+      setLoading(false);
+      return;
+    }
 
     if (password !== confirmPassword) {
       setError('As senhas não coincidem.');
@@ -38,47 +71,138 @@ const Register: React.FC = () => {
       return;
     }
 
-    const { data, error: signUpError } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: {
-          full_name: name,
+    try {
+      const { data, error: signUpError } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback`,
+          data: {
+            full_name: name.trim(),
+            organization_name: organizationName.trim(),
+            selected_plan: selectedPlan,
+          },
         },
-      },
-    });
+      });
 
-    if (signUpError) {
-      setError('Não foi possível criar sua conta: ' + signUpError.message);
+      if (signUpError) {
+        setError(getAuthErrorMessage(signUpError));
+        setLoading(false);
+        return;
+      }
+      
+      if (!data || !data.user) {
+        setError('Ocorreu um erro ao criar a conta. Por favor, tente novamente.');
+        setLoading(false);
+        return;
+      }
+
+      // Prevenção contra falsos positivos do Supabase (quando email já existe mas security rules mascaram erro)
+      if (data.user && data.user.identities && data.user.identities.length === 0) {
+        setError('Este e-mail já está em uso. Se for seu, tente fazer login.');
+        setLoading(false);
+        return;
+      }
+
+      if (data?.session) {
+        // Se a sessão foi criada imediatamente (e-mail de confirmação desativado no Supabase local)
+        navigate('/onboarding', { replace: true });
+      } else {
+        // Se o Supabase exigir confirmação por e-mail (fluxo padrão produção)
+        setSuccess(true);
+        setLoading(false);
+      }
+    } catch (err: any) {
+      console.error('Erro no cadastro:', err);
+      setError(getAuthErrorMessage(err));
       setLoading(false);
-    } else if (data?.session) {
-      // Se a sessão foi criada imediatamente, vai direto para o onboarding
-      navigate('/onboarding', { replace: true });
-    } else {
-      // Se o Supabase exigir confirmação por e-mail
-      setSuccess(true);
-      setLoading(false);
+    }
+  };
+
+  const handleResendEmail = async () => {
+    setResendLoading(true);
+    setResendMessage(null);
+    try {
+      const { error: resendError } = await supabase.auth.resend({
+        type: 'signup',
+        email,
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback`,
+        }
+      });
+      
+      if (resendError) {
+        throw resendError;
+      }
+      setResendMessage('E-mail de confirmação reenviado com sucesso! Verifique sua caixa de entrada.');
+      setResendCountdown(30); // Inicia um tempo base de segurança caso não tenha rate limit explicito
+    } catch (err: any) {
+      console.error('Erro ao reenviar e-mail:', err);
+      
+      const errMsg = err?.message?.toLowerCase() || '';
+      if (errMsg.includes('for security purposes') || errMsg.includes('rate limit') || err?.status === 429) {
+        const match = err?.message?.match(/after (\d+) seconds/);
+        const seconds = match ? parseInt(match[1], 10) : 52;
+        setResendCountdown(seconds);
+        setResendMessage(`Aguarde ${seconds} segundos para reenviar o e-mail de confirmação.`);
+      } else {
+        setResendMessage(getAuthErrorMessage(err));
+      }
+    } finally {
+      setResendLoading(false);
     }
   };
 
   if (success) {
     return (
       <div className="min-h-screen bg-[#050508] flex flex-col justify-center py-12 sm:px-6 lg:px-8 text-white relative overflow-hidden font-sans">
+        {/* Background glow effects */}
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-96 h-96 bg-primary/10 rounded-full blur-[140px] pointer-events-none" />
+        
         <div className="sm:mx-auto sm:w-full sm:max-w-md relative z-10 text-center">
           <div className="bg-slate-950/90 py-8 px-6 shadow-2xl rounded-2xl border border-slate-800">
-            <h2 className="text-2xl font-bold text-emerald-400 mb-4 uppercase tracking-tight">
-              Conta criada com sucesso!
+            <div className="w-14 h-14 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 mx-auto mb-4">
+              <svg className="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 19v-8.93a2 2 0 01.89-1.664l8-5.333a2 2 0 012.22 0l8 5.333A2 2 0 0121 10.07V19M3 19a2 2 0 002 2h14a2 2 0 002-2M3 19l6.75-4.5M21 19l-6.75-4.5M3 10l6.75 4.5M21 10l-6.75 4.5m0 0l-2.25-1.5a2 2 0 00-2.22 0l-2.25 1.5" />
+              </svg>
+            </div>
+            
+            <h2 className="text-2xl font-black text-emerald-400 mb-2 uppercase tracking-tight">
+              Confirme seu E-mail
             </h2>
-            <p className="text-slate-300 text-sm mb-6 leading-relaxed">
-              Enviamos um link de confirmação para <strong className="text-white">{email}</strong>.
-              Confirme seu e-mail e faça login para configurar seu time.
+            
+            <p className="text-slate-300 text-sm mb-6 leading-relaxed text-center">
+              Enviamos um link de confirmação para:<br />
+              <strong className="text-white break-all">{email}</strong>
             </p>
-            <Link
-              to="/login"
-              className="inline-block w-full py-3 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold text-xs uppercase tracking-wider transition-colors shadow-lg shadow-primary/20"
-            >
-              Ir para o Login
-            </Link>
+            
+            <p className="text-slate-400 text-xs mb-6">
+              Clique no link enviado para ativar sua conta e iniciar seus 7 dias grátis.
+            </p>
+
+            {resendMessage && (
+              <div className="mb-4 bg-primary/10 border border-primary/20 text-slate-300 p-2.5 rounded-lg text-xs text-center">
+                {resendMessage}
+              </div>
+            )}
+
+            <div className="space-y-3">
+              <button
+                type="button"
+                onClick={handleResendEmail}
+                disabled={resendLoading || resendCountdown > 0}
+                className="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs uppercase tracking-wider transition-colors border border-slate-800 hover:border-slate-700 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                {resendLoading ? 'Reenviando...' : resendCountdown > 0 ? `REENVIAR EM ${resendCountdown}s` : 'Reenviar E-mail'}
+              </button>
+              
+              <Link
+                to="/login"
+                className="inline-block w-full py-3 rounded-xl bg-primary hover:bg-primary/95 text-white font-bold text-xs uppercase tracking-wider transition-colors shadow-lg shadow-primary/20"
+              >
+                Voltar para Entrar
+              </Link>
+            </div>
           </div>
         </div>
       </div>
@@ -134,6 +258,25 @@ const Register: React.FC = () => {
                   onChange={(e) => setName(e.target.value)}
                   className="block w-full rounded-xl border border-white/10 bg-dark-800/50 py-2.5 pl-9 pr-3 text-white placeholder-gray-600 focus:border-neon-cyan focus:ring-1 focus:ring-neon-cyan focus:bg-dark-800 transition-all text-sm"
                   placeholder="Seu nome"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-300 mb-1.5">Nome do Time / Racha</label>
+              <div className="relative group">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-500 group-focus-within:text-neon-cyan transition-colors">
+                  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                  </svg>
+                </div>
+                <input
+                  type="text"
+                  required
+                  value={organizationName}
+                  onChange={(e) => setOrganizationName(e.target.value)}
+                  className="block w-full rounded-xl border border-white/10 bg-dark-800/50 py-2.5 pl-9 pr-3 text-white placeholder-gray-600 focus:border-neon-cyan focus:ring-1 focus:ring-neon-cyan focus:bg-dark-800 transition-all text-sm"
+                  placeholder="Ex: Tabelinha FC, Racha de Quarta"
                 />
               </div>
             </div>
@@ -200,6 +343,31 @@ const Register: React.FC = () => {
               </div>
             </div>
 
+            {/* Exibição Visual do Plano Escolhido */}
+            <div className="p-3 bg-dark-800/80 rounded-xl border border-white/5 flex items-center justify-between text-xs">
+              <div>
+                <span className="text-gray-400">Plano Selecionado:</span>
+                <div className="font-extrabold uppercase mt-0.5 flex items-center gap-1.5">
+                  {selectedPlan === 'premium' ? (
+                    <>
+                      <span className="text-yellow-400">👑 Plano Premium</span>
+                      <span className="text-gray-500 font-normal">(R$ 29,90/mês)</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="text-blue-400">⭐ Plano Básico</span>
+                      <span className="text-gray-500 font-normal">(R$ 19,90/mês)</span>
+                    </>
+                  )}
+                </div>
+              </div>
+              <div className="text-right">
+                <span className="inline-block px-2 py-0.5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-bold rounded uppercase tracking-wider text-[9px]">
+                  ⚡ 7 Dias Grátis
+                </span>
+              </div>
+            </div>
+
             <div className="pt-2">
               <button
                 type="submit"
@@ -215,7 +383,7 @@ const Register: React.FC = () => {
                     Processando...
                   </>
                 ) : (
-                  'Criar conta'
+                  'Criar conta e começar teste grátis'
                 )}
               </button>
             </div>

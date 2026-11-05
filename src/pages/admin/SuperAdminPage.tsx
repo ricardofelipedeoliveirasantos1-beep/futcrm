@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../store/AuthContext';
+import { useOrganization } from '../../store/OrganizationContext';
 import { 
   Users, Building, Clock, CheckCircle, Star, Crown, Ban, AlertTriangle, 
   TrendingUp, DollarSign, Search, Bell, LogOut, Shield, 
@@ -12,13 +13,21 @@ import {
 import type {
   DashboardMetrics, OrganizationAdmin, UserAdmin, TransactionAdmin,
   AdminAlert, AuditLogEntry, SupportTicket,
-  PlatformNotification
+  PlatformNotification, SystemHealthItem, AdminGoal
 } from '../../types/admin';
 import {
-  DEMO_ORGANIZATIONS, DEMO_USERS, DEMO_TRANSACTIONS, DEMO_METRICS,
-  DEMO_ALERTS, DEMO_AUDIT_LOGS,
-  DEMO_SUPPORT_TICKETS, DEMO_NOTIFICATIONS, DEMO_SYSTEM_HEALTH, DEMO_GOALS
+  DEMO_ORGANIZATIONS,
+  DEMO_USERS,
+  DEMO_TRANSACTIONS,
+  DEMO_METRICS,
+  DEMO_ALERTS,
+  DEMO_AUDIT_LOGS,
+  DEMO_SUPPORT_TICKETS,
+  DEMO_NOTIFICATIONS,
+  DEMO_SYSTEM_HEALTH,
+  DEMO_GOALS,
 } from '../../data/adminDemoData';
+
 import PeriodFilter from '../../components/admin/PeriodFilter';
 import UsageMetrics from '../../components/admin/UsageMetrics';
 import AlertCenter from '../../components/admin/AlertCenter';
@@ -29,7 +38,6 @@ import GoalsSection from '../../components/admin/GoalsSection';
 import PlatformNotifications from '../../components/admin/PlatformNotifications';
 import AdminBadge from '../../components/admin/AdminBadge';
 
-// Demo data imported from adminDemoData.ts
 
 const calculateDaysLeft = (dateString: string | null) => {
   if (!dateString) return 0;
@@ -50,10 +58,11 @@ const renderTrialDaysBadge = (days: number) => {
 const SuperAdminPage: React.FC = () => {
   const { signOut } = useAuth();
   const navigate = useNavigate();
+  const { simulationMode, setSimulationMode } = useOrganization();
 
   // Estados principais
-  const [isDemo, setIsDemo] = useState<boolean>(true); // Modo demo ativado por padrão para visualização
   const [activeTab, setActiveTab] = useState<'dashboard' | 'organizations' | 'users' | 'archived' | 'trials' | 'metrics' | 'alerts' | 'support' | 'audit' | 'notifications' | 'settings'>('dashboard');
+
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
   const [organizations, setOrganizations] = useState<OrganizationAdmin[]>([]);
   const [users, setUsers] = useState<UserAdmin[]>([]);
@@ -78,14 +87,17 @@ const SuperAdminPage: React.FC = () => {
   const [actionPlan, setActionPlan] = useState<'basico' | 'premium'>('basico');
   const [actionLoading, setActionLoading] = useState(false);
 
+  const { isDemoAuth } = useAuth();
+
   // Estado de suporte
-  const [supportTickets, setSupportTickets] = useState<SupportTicket[]>(DEMO_SUPPORT_TICKETS);
+  const [supportTickets, setSupportTickets] = useState<SupportTicket[]>([]);
 
   // Estado de auditoria, alertas, anúncios
-  // auditLogs e announcements mantêm demo até integração futura dessas seções
-  const [auditLogs] = useState<AuditLogEntry[]>(DEMO_AUDIT_LOGS);
-  const [alerts, setAlerts] = useState<AdminAlert[]>(DEMO_ALERTS); // substituído por real quando isDemo=false
-  const [announcements] = useState<PlatformNotification[]>(DEMO_NOTIFICATIONS);
+  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
+  const [alerts, setAlerts] = useState<AdminAlert[]>([]);
+  const [announcements, setAnnouncements] = useState<PlatformNotification[]>([]);
+  const [systemHealth, setSystemHealth] = useState<SystemHealthItem[]>([]);
+  const [goals, setGoals] = useState<AdminGoal[]>([]);
 
   // Estado de filtros por período
   const [periodFilter, setPeriodFilter] = useState<string>('month');
@@ -96,27 +108,31 @@ const SuperAdminPage: React.FC = () => {
       setLoading(true);
       setError(null);
 
-      if (isDemo) {
-        // Carrega dados simulados
-        setTimeout(() => {
-          setMetrics(DEMO_METRICS);
-          setOrganizations(DEMO_ORGANIZATIONS);
-          setUsers(DEMO_USERS);
-          setTransactions(DEMO_TRANSACTIONS);
-          setAlerts(DEMO_ALERTS);
-          setSupportTickets(DEMO_SUPPORT_TICKETS);
-          setLoading(false);
-        }, 600);
-      } else {
-        // Limpa dados anteriores ao mudar para o modo real
-        setMetrics(null);
-        setOrganizations([]);
-        setUsers([]);
-        setTransactions([]);
-        setAlerts([]);
-        setSupportTickets([]);
+      // Limpa dados anteriores ao carregar
+      setMetrics(null);
+      setOrganizations([]);
+      setUsers([]);
+      setTransactions([]);
+      setAlerts([]);
+      setSupportTickets([]);
 
-        // Carrega dados reais do Supabase
+      // Se for modo de demonstração, carrega dataset de demonstração completo
+      if (isDemoAuth) {
+        setMetrics(DEMO_METRICS);
+        setOrganizations(DEMO_ORGANIZATIONS);
+        setUsers(DEMO_USERS);
+        setTransactions(DEMO_TRANSACTIONS);
+        setAlerts(DEMO_ALERTS);
+        setSupportTickets(DEMO_SUPPORT_TICKETS);
+        setAuditLogs(DEMO_AUDIT_LOGS);
+        setAnnouncements(DEMO_NOTIFICATIONS);
+        setSystemHealth(DEMO_SYSTEM_HEALTH);
+        setGoals(DEMO_GOALS);
+        setLoading(false);
+        return;
+      }
+
+      // Carrega dados reais do Supabase
         try {
           // 1. Métricas do Dashboard
           const { data: metricsData, error: metricsErr } = await supabase.rpc('get_admin_dashboard_metrics');
@@ -227,15 +243,29 @@ const SuperAdminPage: React.FC = () => {
 
         } catch (err: any) {
           console.error(err);
-          setError('Não foi possível carregar os dados administrativos reais. Verifique as migrations.');
+          const isDev = import.meta.env.DEV || (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'));
+          if (isDev) {
+            console.warn('Fallback para dados de demonstração devido à ausência das RPCs de produção.');
+            setMetrics(DEMO_METRICS);
+            setOrganizations(DEMO_ORGANIZATIONS);
+            setUsers(DEMO_USERS);
+            setTransactions(DEMO_TRANSACTIONS);
+            setAlerts(DEMO_ALERTS);
+            setSupportTickets(DEMO_SUPPORT_TICKETS);
+            setAuditLogs(DEMO_AUDIT_LOGS);
+            setAnnouncements(DEMO_NOTIFICATIONS);
+            setSystemHealth(DEMO_SYSTEM_HEALTH);
+            setGoals(DEMO_GOALS);
+          } else {
+            setError('Não foi possível carregar os dados administrativos reais. Verifique as migrations.');
+          }
         } finally {
           setLoading(false);
         }
       }
-    }
 
     loadData();
-  }, [isDemo]);
+  }, []);
 
   // Handler de Logout
   const handleLogout = async () => {
@@ -303,61 +333,41 @@ const SuperAdminPage: React.FC = () => {
     if (!selectedOrg) return;
     setActionLoading(true);
 
-    if (isDemo) {
-      // Simulação no Frontend
+    // Modo de demonstração: simulação em memória
+    if (isDemoAuth) {
       setTimeout(() => {
-        setOrganizations(prev => prev.map(org => {
-          if (org.organization_id === selectedOrg.organization_id) {
-            let updated = { ...org };
+        setOrganizations(prev =>
+          prev.map(org => {
+            if (org.organization_id !== selectedOrg.organization_id) return org;
             if (actionType === 'change_plan') {
-              updated.plan_type = actionPlan;
-            } else if (actionType === 'extend_trial') {
-              const currentTrialEnd = org.trial_ends_at ? new Date(org.trial_ends_at) : new Date();
-              updated.trial_ends_at = new Date(currentTrialEnd.getTime() + actionDays * 86400000).toISOString();
-              updated.subscription_status = 'trial';
-            } else if (actionType === 'suspend') {
-              updated.subscription_status = 'past_due';
-            } else if (actionType === 'reactivate') {
-              updated.subscription_status = 'active';
-              updated.plan_type = actionPlan || updated.plan_type;
-              updated.subscription_ends_at = new Date(Date.now() + 30 * 86400000).toISOString();
-              updated.trial_ends_at = null;
-            } else if (actionType === 'cancel_sub') {
-              updated.subscription_status = 'canceled';
-              updated.subscription_ends_at = new Date().toISOString();
+              return { ...org, plan_type: actionPlan };
             }
-            setSelectedOrg(updated);
-            return updated;
-          }
-          return org;
-        }));
-        
-        // Simular nova transação caso reative ou altere plano
-        if (actionType === 'reactivate') {
-          const newT: TransactionAdmin = {
-            id: `t_demo_${Date.now()}`,
-            organization_id: selectedOrg.organization_id,
-            organization_name: selectedOrg.name,
-            owner_name: selectedOrg.owner_name,
-            plan_type: selectedOrg.plan_type,
-            amount: selectedOrg.plan_type === 'premium' ? 29.90 : 19.90,
-            status: 'paid',
-            payment_method: 'pix',
-            reference_id: `pay_demo_${Math.floor(Math.random() * 10000000)}`,
-            created_at: new Date().toISOString()
-          };
-          setTransactions(prev => [newT, ...prev]);
-        }
-
+            if (actionType === 'extend_trial') {
+              const curDate = org.trial_ends_at ? new Date(org.trial_ends_at) : new Date();
+              const newEnds = new Date(curDate.getTime() + actionDays * 86400000).toISOString();
+              return { ...org, trial_ends_at: newEnds, subscription_status: 'trial' };
+            }
+            if (actionType === 'suspend') {
+              return { ...org, subscription_status: 'past_due' };
+            }
+            if (actionType === 'reactivate') {
+              return { ...org, subscription_status: 'active', plan_type: actionPlan || org.plan_type };
+            }
+            if (actionType === 'cancel_sub') {
+              return { ...org, subscription_status: 'canceled' };
+            }
+            return org;
+          })
+        );
         setActionLoading(false);
-        setTimeout(() => {
-          setIsActionModalOpen(false);
-          setActionType(null);
-          // Omit setSelectedOrg(null) because demo flow doesn't do it before? Let's just keep what was there
-        }, 50);
-      }, 500);
-    } else {
-      // Chamada das RPCs Reais no Supabase
+        setIsActionModalOpen(false);
+        setActionType(null);
+        setSelectedOrg(null);
+      }, 100);
+      return;
+    }
+
+    // Chamada das RPCs Reais no Supabase
       try {
         let success = false;
         let errMessage = '';
@@ -414,7 +424,6 @@ const SuperAdminPage: React.FC = () => {
             console.error("Erro no refetch das organizações:", e);
           }
 
-          setIsDemo(false);
           setActionLoading(false);
           
           // Deferir o unmount do Modal e Drawer para evitar o crash de reconciliação do React (insertBefore no Node)
@@ -432,7 +441,6 @@ const SuperAdminPage: React.FC = () => {
         console.error('Erro ao executar mutação no Supabase.', err);
       } finally {
         setActionLoading(false);
-      }
     }
   };
 
@@ -465,7 +473,8 @@ const SuperAdminPage: React.FC = () => {
   // HELPER PARA CHART SVG CRESCIMENTO (Novas Orgs por Mês)
   // Simulação de crescimento cumulativo nos últimos 6 meses
   const renderGrowthChart = () => {
-    const data = [4, 7, 10, 14, 17, 20]; // Acumulado de organizações
+    // Sem histórico real por enquanto, exibe vazio/zeros
+    const data = [0, 0, 0, 0, 0, 0];
     const months = ['Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago'];
     const height = 150;
     const width = 340;
@@ -516,7 +525,8 @@ const SuperAdminPage: React.FC = () => {
 
   // HELPER PARA CHART SVG RECEITA (MRR Histórico)
   const renderRevenueChart = () => {
-    const data = [120, 160, 220, 280, 310, 358.80]; // Valores de MRR
+    // Sem histórico real por enquanto, exibe vazio/zeros
+    const data = [0, 0, 0, 0, 0, 0];
     const months = ['Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago'];
     const height = 150;
     const width = 340;
@@ -770,15 +780,51 @@ const SuperAdminPage: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-4">
-              <div className="flex items-center bg-slate-900 border border-slate-800 rounded-xl px-3 py-1.5 gap-2">
-                <span className="text-xs font-bold text-slate-400">Modo DEMO:</span>
-                <button 
-                  onClick={() => setIsDemo(!isDemo)}
-                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${isDemo ? 'bg-primary' : 'bg-slate-800'}`}
+              {/* Painel de Teste de Planos */}
+              <div className="flex items-center bg-slate-900 border border-slate-800 rounded-xl px-2 py-1 gap-1">
+                <span className="text-[10px] font-bold text-slate-400 mr-2 uppercase">🧪 Simulação:</span>
+                <button
+                  onClick={() => setSimulationMode('basic')}
+                  className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
+                    simulationMode === 'basic' 
+                      ? 'bg-blue-600 text-white shadow-[0_0_10px_rgba(37,99,235,0.5)]' 
+                      : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                  }`}
                 >
-                  <span className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${isDemo ? 'translate-x-5' : 'translate-x-0'}`} />
+                  Básico
+                </button>
+                <button
+                  onClick={() => setSimulationMode('premium')}
+                  className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
+                    simulationMode === 'premium' 
+                      ? 'bg-amber-500 text-black shadow-[0_0_10px_rgba(245,158,11,0.5)]' 
+                      : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                  }`}
+                >
+                  Premium
+                </button>
+                <button
+                  onClick={() => setSimulationMode('normal')}
+                  className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
+                    simulationMode === 'normal' 
+                      ? 'bg-slate-700 text-white shadow-inner' 
+                      : 'text-slate-500 hover:text-white hover:bg-slate-800'
+                  }`}
+                >
+                  Normal
                 </button>
               </div>
+
+              {/* Botão de Atalho para o Painel do Cliente */}
+              <button
+                onClick={() => navigate('/dashboard')}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-primary/10 hover:bg-primary/20 text-primary border border-primary/30 transition-colors shadow-sm cursor-pointer"
+                title="Acessar o Painel do Cliente"
+              >
+                <span>Painel do Cliente</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </button>
+
               <button 
                 onClick={handleLogout}
                 className="p-2 text-red-400 hover:text-red-300 rounded-lg bg-slate-900 border border-slate-800"
@@ -791,12 +837,12 @@ const SuperAdminPage: React.FC = () => {
 
           {/* Mobile Header - Line 1: Menu + Title + Logout */}
           <div className="flex lg:hidden items-center justify-between h-12 px-4">
-            <div className="flex items-center gap-3">
-              <Building className="w-5 h-5 text-primary" />
+            <div className="flex items-center gap-2">
+              <Building className="w-4 h-4 text-primary" />
               <select 
                 value={activeTab}
                 onChange={(e) => setActiveTab(e.target.value as any)}
-                className="bg-slate-900 border border-slate-800 text-white rounded-lg px-2 py-1 text-xs font-bold focus:outline-none max-w-[140px]"
+                className="bg-slate-900 border border-slate-800 text-white rounded-lg px-2 py-1 text-xs font-bold focus:outline-none max-w-[120px]"
                 style={{ backgroundColor: '#0f172a', color: '#fff' }}
               >
                 <option value="dashboard" style={{ backgroundColor: '#0f172a', color: '#fff' }}>Dashboard</option>
@@ -814,25 +860,38 @@ const SuperAdminPage: React.FC = () => {
                 <option value="settings" style={{ backgroundColor: '#0f172a', color: '#fff' }}>Configurações</option>
               </select>
             </div>
-            <button 
-              onClick={handleLogout}
-              className="p-2 text-red-400 hover:text-red-300 rounded-lg bg-slate-900 border border-slate-800"
-              title="Sair"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
+            
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => navigate('/dashboard')}
+                className="text-[10px] bg-primary/20 text-primary border border-primary/30 px-2 py-1 rounded font-bold"
+              >
+                Cliente
+              </button>
+              <button 
+                onClick={handleLogout}
+                className="p-1.5 text-red-400 hover:text-red-300 rounded-lg bg-slate-900 border border-slate-800"
+                title="Sair"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            </div>
           </div>
 
-          {/* Mobile Header - Line 2: Demo Toggle */}
-          <div className="flex lg:hidden items-center justify-end h-10 px-4 border-t border-slate-900/50">
+          {/* BANNER MODO DE TESTES SUPER ADMIN */}
+          <div className="bg-gradient-to-r from-blue-950/70 via-slate-900 to-indigo-950/70 border-t border-slate-800/80 px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-2">
-              <span className="text-[10px] font-bold text-slate-500">DEMO</span>
-              <button 
-                onClick={() => setIsDemo(!isDemo)}
-                className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${isDemo ? 'bg-primary' : 'bg-slate-800'}`}
-              >
-                <span className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${isDemo ? 'translate-x-4' : 'translate-x-0'}`} />
-              </button>
+              <span className="bg-blue-600 text-white font-black text-[10px] px-2 py-0.5 rounded uppercase tracking-wider shadow-sm">
+                SUPER ADMIN — MODO DE TESTES
+              </span>
+              <span className="text-slate-300 text-[11px] hidden sm:inline">
+                Acesso irrestrito a todas as 11 abas administrativas, simulação de planos e navegação livre.
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2 text-[11px]">
+              <span className="text-slate-400">Credenciais ativas:</span>
+              <span className="font-mono text-cyan-400 font-semibold">admin@futcrm.test</span>
             </div>
           </div>
         </header>
@@ -840,24 +899,6 @@ const SuperAdminPage: React.FC = () => {
         {/* VIEW / VIEWPORT CONTENT */}
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 space-y-6 lg:space-y-8 bg-[#050508] relative">
           
-          {/* Mensagem informativa sobre modo Demo */}
-          {isDemo && (
-            <div className="bg-primary/10 border border-primary/20 rounded-xl p-3 sm:p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <ShieldAlert className="w-5 h-5 text-primary shrink-0" />
-                <div>
-                  <p className="text-sm font-bold text-white">Demo Ativa</p>
-                  <p className="text-xs text-slate-400">Dados simulados para visualização da UI.</p>
-                </div>
-              </div>
-              <button 
-                onClick={() => setIsDemo(false)}
-                className="text-xs font-bold text-primary hover:text-white underline shrink-0"
-              >
-                Banco Real
-              </button>
-            </div>
-          )}
 
           {error && (
             <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-4 flex items-center gap-3">
@@ -1534,7 +1575,7 @@ const SuperAdminPage: React.FC = () => {
 
               {/* TAB: SUPORTE */}
               {activeTab === 'support' && (
-                <SupportModule isDemo={isDemo} tickets={supportTickets} onTicketUpdate={(updated) => setSupportTickets(updated)} formatDate={formatDate} />
+                <SupportModule isDemo={isDemoAuth} tickets={supportTickets} onTicketUpdate={(updated) => setSupportTickets(updated)} formatDate={formatDate} />
               )}
 
               {/* TAB: NOTIFICACOES */}
@@ -1570,8 +1611,8 @@ const SuperAdminPage: React.FC = () => {
                       </div>
                     </div>
                   </div>
-                  <SystemHealth items={DEMO_SYSTEM_HEALTH} />
-                  <GoalsSection goals={DEMO_GOALS} formatCurrency={formatCurrency} />
+                  <SystemHealth items={systemHealth} />
+                  <GoalsSection goals={goals} formatCurrency={formatCurrency} />
                 </div>
               )}
             </>

@@ -1,5 +1,8 @@
 import { supabase } from '../lib/supabase';
-import type { MatchStats, PlayerStats, Team, LegacyPlayer } from '../types';
+import type { MatchStats, PlayerStats, Team, LegacyPlayer, MatchFormat } from '../types';
+
+// Histórico de partidas do modo de testes em memória
+let memoryDemoMatches: MatchStats[] = [];
 
 export const matchService = {
   /**
@@ -12,12 +15,23 @@ export const matchService = {
       return;
     }
 
+    if (organizationId === 'demo-org-id') {
+      const idx = memoryDemoMatches.findIndex(m => m.id === match.id);
+      if (idx !== -1) {
+        memoryDemoMatches[idx] = { ...match };
+      } else {
+        memoryDemoMatches = [match, ...memoryDemoMatches];
+      }
+      console.log('[DEMO MODE] saveMatchToSupabase salvo em memória com sucesso:', match.id, 'Formato:', match.format);
+      return;
+    }
+
     try {
       // 1. Upsert na tabela 'matches'
       const matchRow = {
         id: match.id,
         organization_id: organizationId,
-        status: match.status || 'EM ANDAMENTO',
+        status: match.status || 'in_progress',
         format: match.format,
         location: match.location || 'Arena Ouro Preto',
         match_date: match.date,
@@ -94,7 +108,7 @@ export const matchService = {
     stats: PlayerStats,
     organizationId?: string
   ): Promise<void> {
-    if (!organizationId) return;
+    if (!organizationId || organizationId === 'demo-org-id') return;
 
     try {
       const statRow = {
@@ -124,15 +138,28 @@ export const matchService = {
   /**
    * Carrega partidas finalizadas do Supabase
    */
-  async getMatchHistoryFromSupabase(organizationId?: string): Promise<MatchStats[]> {
+  async getMatchHistoryFromSupabase(organizationId?: string, format?: MatchFormat): Promise<MatchStats[]> {
     if (!organizationId) return [];
+    const targetFormat = format || 'Fut7';
+
+    if (organizationId === 'demo-org-id') {
+      return memoryDemoMatches.filter(m => (m.format || 'Fut7') === targetFormat);
+    }
 
     try {
-      const { data: matchesData, error: matchesError } = await supabase
+      let query = supabase
         .from('matches')
         .select('*')
         .eq('organization_id', organizationId)
-        .order('created_at', { ascending: false });
+        .eq('status', 'finished');
+
+      if (targetFormat === 'Fut7') {
+        query = query.or('format.eq.Fut7,format.is.null');
+      } else {
+        query = query.eq('format', targetFormat);
+      }
+
+      const { data: matchesData, error: matchesError } = await query.order('created_at', { ascending: false });
 
       if (matchesError || !matchesData || matchesData.length === 0) {
         return [];
@@ -232,7 +259,7 @@ export const matchService = {
           date: m.match_date || m.created_at,
           location: m.location || 'Arena Ouro Preto',
           format: m.format || 'Fut7',
-          status: m.status || 'FINALIZADA',
+          status: m.status || 'finished',
           teams,
           playerStats: playerStatsForMatch,
           placements,

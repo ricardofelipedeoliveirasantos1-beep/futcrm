@@ -1,14 +1,16 @@
-import React, { useState } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import React, { useState, useEffect, useRef } from 'react';
+import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useAppContext } from '../../store/AppContext';
 import { useAuth } from '../../store/AuthContext';
 import { useOrganization } from '../../store/OrganizationContext';
+import { playerService } from '../../services/playerService';
+import { matchService } from '../../services/matchService';
+import type { MatchFormat } from '../../types';
 import {
   LogOut,
   Shield,
   Menu,
   X,
-  Sparkles,
   LayoutDashboard,
   Users,
   PlaySquare,
@@ -20,29 +22,108 @@ import {
   Bell,
   Settings as SettingsIcon,
   Lock,
+  FileText,
 } from 'lucide-react';
 import clsx from 'clsx';
+import MobileNavbar from './MobileNavbar';
+import PremiumFeatureModal from '../PremiumFeatureModal';
 
 interface MainLayoutProps {
   children: React.ReactNode;
 }
 
-const isDev =
-  import.meta.env.DEV ||
-  (typeof window !== 'undefined' &&
-    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'));
-
 const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
   const { state, updateState } = useAppContext();
   const { signOut } = useAuth();
-  const { currentOrganization, hasPremiumAccess } = useOrganization();
+  const { currentOrganization, effectivePremiumAccess, isSuperAdmin, simulationMode, setSimulationMode } = useOrganization();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isPremiumModalOpen, setIsPremiumModalOpen] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
+
+  // Fecha o menu lateral automaticamente ao navegar ou mudar de rota
+  useEffect(() => {
+    setIsSidebarOpen(false);
+  }, [location.pathname]);
+
+  // Reset and fetch derived state when organization or format changes
+  const activeFormat: MatchFormat = (currentOrganization?.game_format as MatchFormat) || 'Fut7';
+  const prevOrgRef = useRef<{ id: string | null; format: MatchFormat | null }>({ id: null, format: null });
+
+  useEffect(() => {
+    const currentId = currentOrganization?.id || null;
+    const format = activeFormat;
+
+    // Sincroniza state.currentFormat com a organização
+    if (state.currentFormat !== format) {
+      updateState({ currentFormat: format });
+    }
+
+    if (currentId && (currentId !== prevOrgRef.current.id || format !== prevOrgRef.current.format)) {
+      console.log(`[MainLayout] Organization (${currentId}) or Format (${format}) changed, fetching fresh state...`);
+      
+      const fetchGlobalState = async () => {
+        try {
+          const [dbPlayers, dbMatches] = await Promise.all([
+            playerService.getPlayers(currentId, format),
+            matchService.getMatchHistoryFromSupabase(currentId, format)
+          ]);
+          
+          const validPlayers = dbPlayers || [];
+          const validMatches = dbMatches || [];
+          
+          const legacyPlayers = validPlayers.map((p: any) => ({
+            ...p,
+            matches: 0,
+            goals: 0,
+            assists: 0,
+            yellowCards: 0,
+            blueCards: 0,
+            redCards: 0,
+            value: p.daily_value || p.value || 0
+          }));
+          
+          const recalculatedPlayers = matchService.recalculatePlayerTotalsFromHistory(legacyPlayers as any, validMatches);
+          
+          updateState({
+            players: recalculatedPlayers,
+            history: validMatches,
+            expensesList: [],
+            announcements: [],
+            currentActiveMatchStats: null,
+            currentFormat: format,
+          });
+        } catch (err) {
+          console.error('[MainLayout] Error fetching global state:', err);
+          updateState({
+            players: [],
+            history: [],
+            expensesList: [],
+            announcements: [],
+            currentActiveMatchStats: null,
+          });
+        }
+      };
+      
+      fetchGlobalState();
+    } else if (!currentId && prevOrgRef.current.id !== null) {
+      // Logged out or no org selected
+      updateState({
+        players: [],
+        history: [],
+        expensesList: [],
+        announcements: [],
+        currentActiveMatchStats: null,
+      });
+    }
+    prevOrgRef.current = { id: currentId, format };
+  }, [currentOrganization?.id, activeFormat, state.currentFormat, updateState]);
 
   const handleLogout = async () => {
     await signOut();
     updateState({ isLoggedIn: false });
     localStorage.removeItem('active_organization_id');
+    localStorage.removeItem('futcrm_admin_sim_mode');
     navigate('/login');
   };
 
@@ -50,7 +131,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
     updateState({ role: state.role === 'ADM' ? 'Membro' : 'ADM' });
   };
 
-  const navLinks = [
+  const baseNavLinks = [
     { to: '/dashboard', Icon: LayoutDashboard, label: 'Dashboard' },
     { to: '/players', Icon: Users, label: 'Jogadores' },
     { to: '/matches', Icon: PlaySquare, label: 'Partida' },
@@ -60,13 +141,74 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
     { to: '/monthly', Icon: CalendarCheck, label: 'Mensalidade' },
     { to: '/finance', Icon: DollarSign, label: 'Financeiro' },
     { to: '/notices', Icon: Bell, label: 'Avisos' },
+    { to: '/reports', Icon: FileText, label: 'Relatórios' },
     { to: '/settings', Icon: SettingsIcon, label: 'Configurações' },
   ];
 
+  const navLinks = isSuperAdmin
+    ? [{ to: '/super-admin', Icon: Shield, label: 'Super Admin' }, ...baseNavLinks]
+    : baseNavLinks;
+
   return (
     <div className="flex flex-col h-screen min-h-screen relative overflow-hidden font-sans">
+      {/* SIMULATION & SUPER ADMIN TEST BANNER */}
+      {isSuperAdmin && (
+        <div className="w-full bg-slate-950 border-b border-blue-500/30 px-4 py-1.5 flex flex-wrap items-center justify-between gap-2 z-50 shrink-0 text-xs">
+          <div className="flex items-center gap-2">
+            <span className="bg-blue-600/20 text-blue-400 border border-blue-500/40 px-2 py-0.5 rounded font-black text-[10px] uppercase tracking-wider">
+              🧪 MODO TESTES
+            </span>
+            <span className="text-slate-300 hidden sm:inline text-[11px]">
+              Simulação de Plano: <strong className="text-white uppercase">{simulationMode === 'normal' ? 'Livre (Super Admin)' : simulationMode}</strong>
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={() => setSimulationMode('basic')}
+              className={clsx(
+                "px-2.5 py-1 rounded text-[11px] font-bold transition-all cursor-pointer",
+                simulationMode === 'basic'
+                  ? "bg-blue-600 text-white shadow-[0_0_10px_rgba(37,99,235,0.5)]"
+                  : "bg-slate-900 text-slate-400 hover:text-white border border-slate-800"
+              )}
+            >
+              Simular Básico
+            </button>
+            <button
+              onClick={() => setSimulationMode('premium')}
+              className={clsx(
+                "px-2.5 py-1 rounded text-[11px] font-bold transition-all cursor-pointer",
+                simulationMode === 'premium'
+                  ? "bg-amber-500 text-black shadow-[0_0_10px_rgba(245,158,11,0.5)]"
+                  : "bg-slate-900 text-slate-400 hover:text-white border border-slate-800"
+              )}
+            >
+              Simular Premium
+            </button>
+            <button
+              onClick={() => setSimulationMode('normal')}
+              className={clsx(
+                "px-2.5 py-1 rounded text-[11px] font-bold transition-all cursor-pointer",
+                simulationMode === 'normal'
+                  ? "bg-slate-800 text-white border border-slate-600"
+                  : "bg-slate-900 text-slate-400 hover:text-white border border-slate-800"
+              )}
+            >
+              Super Admin
+            </button>
+            <button
+              onClick={() => navigate('/super-admin')}
+              className="bg-primary/20 hover:bg-primary/30 text-primary border border-primary/30 px-2.5 py-1 rounded text-[11px] font-bold transition-all ml-1 cursor-pointer flex items-center gap-1"
+            >
+              <Shield size={12} /> Painel ADM
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* TOPBAR */}
-      <header className="bg-dark-900 border-b border-white/10 h-16 px-4 flex justify-between items-center sticky top-0 z-30 shrink-0">
+      <header className="bg-dark-900 border-b border-white/10 h-16 px-4 flex justify-between items-center sticky top-0 z-50 shrink-0">
         <button
           onClick={() => setIsSidebarOpen(!isSidebarOpen)}
           className="w-10 h-10 bg-dark-800 rounded-xl flex items-center justify-center text-slate-200 neon-btn-cyan cursor-pointer"
@@ -78,13 +220,12 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
           <h1 className="text-xl font-black text-white uppercase tracking-wider">
             Fut<span className="text-primary">CRM</span>
           </h1>
-
-          {/* Discrete indicator for Local Test / Dev Mode */}
-          {isDev && (
-            <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-purple-500/10 border border-purple-500/30 text-purple-300 text-[10px] font-bold uppercase tracking-wider">
-              <Sparkles className="w-3 h-3 text-purple-400" /> Modo Teste Local
-            </span>
-          )}
+          <span 
+            title={`Modalidade ativa: ${activeFormat.toUpperCase()}`}
+            className="px-2.5 py-0.5 rounded-lg bg-neon-cyan/10 border border-neon-cyan/40 text-neon-cyan text-[11px] font-black tracking-wider uppercase flex items-center gap-1 shadow-[0_0_8px_rgba(0,240,255,0.15)]"
+          >
+            ⚽ {activeFormat.toUpperCase()}
+          </span>
         </div>
 
         <div className="flex items-center gap-2">
@@ -114,13 +255,13 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
         {/* SIDEBAR */}
         <div
           className={clsx(
-            'absolute md:relative z-20 h-full w-64 bg-dark-950/95 backdrop-blur-md border-r border-white/5 p-3 flex flex-col gap-1 overflow-y-auto transition-transform duration-300',
+            'absolute md:relative z-50 h-full w-64 bg-dark-950/95 backdrop-blur-md border-r border-white/5 p-3 flex flex-col gap-1 overflow-y-auto transition-transform duration-300',
             isSidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
           )}
         >
           {navLinks.map((link) => {
-            const isPremiumRoute = ['/ranking', '/finance', '/notices'].includes(link.to);
-            const showLock = isPremiumRoute && !hasPremiumAccess;
+            const isPremiumRoute = ['/ranking', '/finance', '/notices', '/monthly', '/reports'].includes(link.to);
+            const showLock = isPremiumRoute && !effectivePremiumAccess;
             const IconComponent = link.Icon;
             const isSettings = link.to === '/settings';
 
@@ -130,8 +271,14 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
                   <div className="my-2 h-px w-full bg-gradient-to-r from-transparent via-white/10 to-transparent" />
                 )}
                 <NavLink
-                  to={link.to}
-                  onClick={() => window.innerWidth < 768 && setIsSidebarOpen(false)}
+                  to={showLock ? '#' : link.to}
+                  onClick={(e) => {
+                    setIsSidebarOpen(false);
+                    if (showLock) {
+                      e.preventDefault();
+                      setIsPremiumModalOpen(true);
+                    }
+                  }}
                   className={({ isActive }) => {
                     const active = isActive && !showLock;
                     return clsx(
@@ -182,16 +329,24 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
         {/* OVERLAY MOBILE */}
         {isSidebarOpen && (
           <div
-            className="fixed inset-0 bg-black/60 z-10 md:hidden"
+            className="fixed inset-0 bg-black/60 z-40 md:hidden"
             onClick={() => setIsSidebarOpen(false)}
           ></div>
         )}
 
         {/* MAIN CONTENT */}
-        <main className="flex-1 overflow-y-auto bg-dark-950 relative scroll-smooth p-4">
+        <main className="flex-1 overflow-y-auto bg-dark-950 relative z-0 scroll-smooth p-4 pb-28 md:pb-4">
           {children}
         </main>
       </div>
+
+      {/* MOBILE BOTTOM NAVBAR */}
+      <MobileNavbar onOpenPremiumModal={() => setIsPremiumModalOpen(true)} />
+
+      <PremiumFeatureModal 
+        isOpen={isPremiumModalOpen} 
+        onClose={() => setIsPremiumModalOpen(false)} 
+      />
     </div>
   );
 };

@@ -11,8 +11,6 @@ import {
   Trophy, 
   ChevronDown, 
   ChevronRight, 
-  Plus, 
-  Minus, 
   Check, 
   Save, 
   Flame, 
@@ -84,6 +82,88 @@ const Statistics: React.FC = () => {
     return () => clearTimeout(timer);
   }, [match?.playerStats, match?.placements]);
 
+  // Totais e Destaques Derivados
+  const { totalGoals, totalAssists, totalYellowCards, teamScores, topScorers, topAssists } = useMemo(() => {
+    if (!match || !match.teams || match.teams.length === 0) {
+      return {
+        totalGoals: 0,
+        totalAssists: 0,
+        totalYellowCards: 0,
+        totalBlueCards: 0,
+        totalRedCards: 0,
+        teamScores: {},
+        topScorers: [],
+        topAssists: []
+      };
+    }
+
+    let goals = 0;
+    let assists = 0;
+    let yellow = 0;
+    let blue = 0;
+    let red = 0;
+
+    const scores: Record<string, { goals: number; assists: number; yellow: number; blue: number; red: number }> = {};
+    const playerTotals: { id: string; name: string; goals: number; assists: number }[] = [];
+
+    match.teams.forEach(t => {
+      let tGoals = 0;
+      let tAssists = 0;
+      let tYellow = 0;
+      let tBlue = 0;
+      let tRed = 0;
+
+      t.players.forEach(p => {
+        const st = match.playerStats[p.id] || { goals: 0, assists: 0, yellowCards: 0, blueCards: 0, redCards: 0 };
+        const pGoals = st.goals || 0;
+        const pAssists = st.assists || 0;
+        const pYellow = st.yellowCards || 0;
+        const pBlue = st.blueCards || 0;
+        const pRed = st.redCards || 0;
+
+        goals += pGoals;
+        assists += pAssists;
+        yellow += pYellow;
+        blue += pBlue;
+        red += pRed;
+
+        tGoals += pGoals;
+        tAssists += pAssists;
+        tYellow += pYellow;
+        tBlue += pBlue;
+        tRed += pRed;
+
+        playerTotals.push({
+          id: p.id,
+          name: p.name,
+          goals: pGoals,
+          assists: pAssists
+        });
+      });
+
+      scores[t.id] = { goals: tGoals, assists: tAssists, yellow: tYellow, blue: tBlue, red: tRed };
+    });
+
+    // Artilheiros
+    const maxG = Math.max(0, ...playerTotals.map(p => p.goals));
+    const scorers = maxG > 0 ? playerTotals.filter(p => p.goals === maxG) : [];
+
+    // Garçons (Assistências)
+    const maxA = Math.max(0, ...playerTotals.map(p => p.assists));
+    const assistLeaders = maxA > 0 ? playerTotals.filter(p => p.assists === maxA) : [];
+
+    return {
+      totalGoals: goals,
+      totalAssists: assists,
+      totalYellowCards: yellow,
+      totalBlueCards: blue,
+      totalRedCards: red,
+      teamScores: scores,
+      topScorers: scorers,
+      topAssists: assistLeaders
+    };
+  }, [match?.playerStats, match?.teams]);
+
   if (!match || !match.teams || match.teams.length === 0) {
     return (
       <div className="space-y-6 pb-20">
@@ -117,8 +197,8 @@ const Statistics: React.FC = () => {
     }));
   };
 
-  // Controles rápidos de estatísticas
-  const handleStatAdjust = (playerId: string, field: 'goals' | 'assists' | 'yellowCards' | 'redCards', delta: number) => {
+  // Atualização direta por input numérico
+  const handleStatChange = (playerId: string, field: 'goals' | 'assists' | 'yellowCards' | 'blueCards' | 'redCards', valStr: string) => {
     const currentStats = match.playerStats[playerId] || {
       playerId,
       goals: 0,
@@ -128,8 +208,10 @@ const Statistics: React.FC = () => {
       redCards: 0
     };
 
-    const currentValue = currentStats[field] || 0;
-    const newValue = Math.max(0, currentValue + delta);
+    let newValue = parseInt(valStr, 10);
+    if (isNaN(newValue) || newValue < 0) {
+      newValue = 0;
+    }
 
     updateState({
       currentActiveMatchStats: {
@@ -170,66 +252,6 @@ const Statistics: React.FC = () => {
     setValidationError(null);
   };
 
-  // Totais e Destaques Derivados
-  const { totalGoals, totalAssists, totalYellowCards, teamScores, topScorers, topAssists } = useMemo(() => {
-    let goals = 0;
-    let assists = 0;
-    let yellow = 0;
-    let red = 0;
-
-    const scores: Record<string, { goals: number; assists: number; cards: number }> = {};
-    const playerTotals: { id: string; name: string; goals: number; assists: number }[] = [];
-
-    match.teams.forEach(t => {
-      let tGoals = 0;
-      let tAssists = 0;
-      let tCards = 0;
-
-      t.players.forEach(p => {
-        const st = match.playerStats[p.id] || { goals: 0, assists: 0, yellowCards: 0, redCards: 0 };
-        const pGoals = st.goals || 0;
-        const pAssists = st.assists || 0;
-        const pCards = (st.yellowCards || 0) + (st.redCards || 0);
-
-        goals += pGoals;
-        assists += pAssists;
-        yellow += (st.yellowCards || 0);
-        red += (st.redCards || 0);
-
-        tGoals += pGoals;
-        tAssists += pAssists;
-        tCards += pCards;
-
-        playerTotals.push({
-          id: p.id,
-          name: p.name,
-          goals: pGoals,
-          assists: pAssists
-        });
-      });
-
-      scores[t.id] = { goals: tGoals, assists: tAssists, cards: tCards };
-    });
-
-    // Artilheiros
-    const maxG = Math.max(0, ...playerTotals.map(p => p.goals));
-    const scorers = maxG > 0 ? playerTotals.filter(p => p.goals === maxG) : [];
-
-    // Garçons (Assistências)
-    const maxA = Math.max(0, ...playerTotals.map(p => p.assists));
-    const assistLeaders = maxA > 0 ? playerTotals.filter(p => p.assists === maxA) : [];
-
-    return {
-      totalGoals: goals,
-      totalAssists: assists,
-      totalYellowCards: yellow,
-      totalRedCards: red,
-      teamScores: scores,
-      topScorers: scorers,
-      topAssists: assistLeaders
-    };
-  }, [match.playerStats, match.teams]);
-
   // Salvar Progresso Manual
   const handleSaveProgress = () => {
     setSaveStatus('saving');
@@ -265,10 +287,10 @@ const Statistics: React.FC = () => {
     setIsFinishing(true);
 
     try {
-      // 1. Atualizar status para FINALIZADA
+      // 1. Atualizar status para finished
       const finalizedMatch = {
         ...match,
-        status: 'FINALIZADA' as const,
+        status: 'finished' as const,
         updatedAt: new Date().toISOString()
       };
 
@@ -399,7 +421,7 @@ const Statistics: React.FC = () => {
         <div className="grid grid-cols-1 gap-4">
           {match.teams.map((t) => {
             const isCollapsed = collapsedTeams[t.id] || false;
-            const score = teamScores[t.id] || { goals: 0, assists: 0, cards: 0 };
+            const score = teamScores[t.id] || { goals: 0, assists: 0, yellow: 0, blue: 0, red: 0 };
 
             return (
               <div key={t.id} className="neon-card rounded-2xl overflow-hidden border border-white/10 bg-dark-950">
@@ -420,12 +442,16 @@ const Statistics: React.FC = () => {
 
                   {/* Placar do Time & Indicador */}
                   <div className="flex items-center gap-3">
-                    <div className="flex items-center gap-2 bg-dark-950 px-3 py-1 rounded-xl border border-white/10">
-                      <span className="text-xs font-black text-white">⚽ {score.goals}</span>
+                    <div className="flex flex-wrap items-center justify-end gap-2 bg-dark-950 px-2 sm:px-3 py-1 rounded-xl border border-white/10 max-w-[150px] sm:max-w-none">
+                      <span className="text-xs font-black text-white" title="Gols">⚽ {score.goals}</span>
                       <span className="text-slate-600 text-xs">|</span>
-                      <span className="text-xs font-bold text-slate-400">🎯 {score.assists}</span>
-                      <span className="text-slate-600 text-xs">|</span>
-                      <span className="text-xs font-bold text-amber-400">🟨 {score.cards}</span>
+                      <span className="text-xs font-bold text-slate-400" title="Assistências">🎯 {score.assists}</span>
+                      {(score.yellow > 0 || score.blue > 0 || score.red > 0) && (
+                        <span className="text-slate-600 text-xs">|</span>
+                      )}
+                      {score.yellow > 0 && <span className="text-xs font-bold text-amber-400" title="Amarelos">🟨 {score.yellow}</span>}
+                      {score.blue > 0 && <span className="text-xs font-bold text-blue-500" title="Azuis">🟦 {score.blue}</span>}
+                      {score.red > 0 && <span className="text-xs font-bold text-red-500" title="Vermelhos">🟥 {score.red}</span>}
                     </div>
                     {isCollapsed ? (
                       <ChevronRight className="w-4 h-4 text-slate-400" />
@@ -467,73 +493,92 @@ const Statistics: React.FC = () => {
                             </div>
                           </div>
 
-                          {/* Controles Rápidos [-] 0 [+] para Gols, Assistências e Cartões */}
-                          <div className="flex items-center justify-between sm:justify-end gap-2.5 w-full sm:w-auto pt-1 sm:pt-0 border-t sm:border-t-0 border-white/5">
+                          {/* Linha Inferior: 5 Estatísticas Numéricas (GOL, AST, AMR, AZL, VRM) */}
+                          <div className="grid grid-cols-5 gap-1.5 sm:gap-2 pt-1 sm:pt-0 border-t sm:border-t-0 border-white/5 w-full sm:w-auto mt-2 sm:mt-0">
                             
-                            {/* Controle: GOLS */}
-                            <div className="flex items-center bg-dark-950 rounded-xl border border-white/10 px-1.5 py-1">
-                              <span className="text-[10px] text-slate-400 mr-1.5 font-black flex items-center gap-1">⚽</span>
-                              <button 
-                                type="button"
-                                onClick={() => handleStatAdjust(p.id, 'goals', -1)}
-                                className="w-6 h-6 rounded-lg bg-white/5 hover:bg-white/10 active:scale-95 text-slate-300 flex items-center justify-center transition cursor-pointer"
-                              >
-                                <Minus className="w-3 h-3" />
-                              </button>
-                              <span className="w-6 text-center font-black text-neon-cyan text-xs sm:text-sm">
-                                {st.goals || 0}
+                            {/* 1. GOL */}
+                            <div className="flex flex-col items-center gap-1">
+                              <span className="text-[10px] font-black text-cyan-400 uppercase tracking-wider flex items-center justify-center gap-1">
+                                ⚽ GOL
                               </span>
-                              <button 
-                                type="button"
-                                onClick={() => handleStatAdjust(p.id, 'goals', 1)}
-                                className="w-6 h-6 rounded-lg bg-neon-cyan/20 hover:bg-neon-cyan/30 active:scale-95 text-neon-cyan flex items-center justify-center transition cursor-pointer"
-                              >
-                                <Plus className="w-3 h-3" />
-                              </button>
+                              <div className="w-full sm:w-[56px] h-[40px] rounded-xl bg-[#060913] border border-cyan-500/60 shadow-[0_0_8px_rgba(6,182,212,0.15)] flex items-center justify-center">
+                                <input 
+                                  type="number"
+                                  inputMode="numeric"
+                                  min="0"
+                                  value={st.goals || 0}
+                                  onChange={(e) => handleStatChange(p.id, 'goals', e.target.value)}
+                                  className="w-full h-full bg-transparent text-center font-bold text-white text-sm focus:outline-none"
+                                />
+                              </div>
                             </div>
 
-                            {/* Controle: ASSISTÊNCIAS */}
-                            <div className="flex items-center bg-dark-950 rounded-xl border border-white/10 px-1.5 py-1">
-                              <span className="text-[10px] text-slate-400 mr-1.5 font-black flex items-center gap-1">🎯</span>
-                              <button 
-                                type="button"
-                                onClick={() => handleStatAdjust(p.id, 'assists', -1)}
-                                className="w-6 h-6 rounded-lg bg-white/5 hover:bg-white/10 active:scale-95 text-slate-300 flex items-center justify-center transition cursor-pointer"
-                              >
-                                <Minus className="w-3 h-3" />
-                              </button>
-                              <span className="w-6 text-center font-black text-white text-xs sm:text-sm">
-                                {st.assists || 0}
+                            {/* 2. AST (Assistência) */}
+                            <div className="flex flex-col items-center gap-1">
+                              <span className="text-[10px] font-black text-cyan-400 uppercase tracking-wider flex items-center justify-center gap-1">
+                                👟 AST
                               </span>
-                              <button 
-                                type="button"
-                                onClick={() => handleStatAdjust(p.id, 'assists', 1)}
-                                className="w-6 h-6 rounded-lg bg-white/10 hover:bg-white/20 active:scale-95 text-white flex items-center justify-center transition cursor-pointer"
-                              >
-                                <Plus className="w-3 h-3" />
-                              </button>
+                              <div className="w-full sm:w-[56px] h-[40px] rounded-xl bg-[#060913] border border-cyan-500/40 shadow-[0_0_8px_rgba(6,182,212,0.1)] flex items-center justify-center">
+                                <input 
+                                  type="number"
+                                  inputMode="numeric"
+                                  min="0"
+                                  value={st.assists || 0}
+                                  onChange={(e) => handleStatChange(p.id, 'assists', e.target.value)}
+                                  className="w-full h-full bg-transparent text-center font-bold text-white text-sm focus:outline-none"
+                                />
+                              </div>
                             </div>
 
-                            {/* Controle: CARTÕES (Amarelo) */}
-                            <div className="flex items-center bg-dark-950 rounded-xl border border-white/10 px-1.5 py-1">
-                              <span className="text-[10px] text-slate-400 mr-1.5 font-black flex items-center gap-1">🟨</span>
-                              <button 
-                                type="button"
-                                onClick={() => handleStatAdjust(p.id, 'yellowCards', -1)}
-                                className="w-6 h-6 rounded-lg bg-white/5 hover:bg-white/10 active:scale-95 text-slate-300 flex items-center justify-center transition cursor-pointer"
-                              >
-                                <Minus className="w-3 h-3" />
-                              </button>
-                              <span className="w-6 text-center font-black text-amber-400 text-xs sm:text-sm">
-                                {st.yellowCards || 0}
+                            {/* 3. AMR (Cartão Amarelo) */}
+                            <div className="flex flex-col items-center gap-1">
+                              <span className="text-[10px] font-black text-yellow-400 uppercase tracking-wider flex items-center justify-center gap-1">
+                                ■ AMR
                               </span>
-                              <button 
-                                type="button"
-                                onClick={() => handleStatAdjust(p.id, 'yellowCards', 1)}
-                                className="w-6 h-6 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 active:scale-95 text-amber-400 flex items-center justify-center transition cursor-pointer"
-                              >
-                                <Plus className="w-3 h-3" />
-                              </button>
+                              <div className="w-full sm:w-[56px] h-[40px] rounded-xl bg-[#060913] border border-yellow-400/50 shadow-[0_0_8px_rgba(250,204,21,0.15)] flex items-center justify-center">
+                                <input 
+                                  type="number"
+                                  inputMode="numeric"
+                                  min="0"
+                                  value={st.yellowCards || 0}
+                                  onChange={(e) => handleStatChange(p.id, 'yellowCards', e.target.value)}
+                                  className="w-full h-full bg-transparent text-center font-bold text-white text-sm focus:outline-none"
+                                />
+                              </div>
+                            </div>
+
+                            {/* 4. AZL (Cartão Azul) */}
+                            <div className="flex flex-col items-center gap-1">
+                              <span className="text-[10px] font-black text-blue-400 uppercase tracking-wider flex items-center justify-center gap-1">
+                                ■ AZL
+                              </span>
+                              <div className="w-full sm:w-[56px] h-[40px] rounded-xl bg-[#060913] border border-blue-500/50 shadow-[0_0_8px_rgba(59,130,246,0.15)] flex items-center justify-center">
+                                <input 
+                                  type="number"
+                                  inputMode="numeric"
+                                  min="0"
+                                  value={st.blueCards || 0}
+                                  onChange={(e) => handleStatChange(p.id, 'blueCards', e.target.value)}
+                                  className="w-full h-full bg-transparent text-center font-bold text-white text-sm focus:outline-none"
+                                />
+                              </div>
+                            </div>
+
+                            {/* 5. VRM (Cartão Vermelho) */}
+                            <div className="flex flex-col items-center gap-1">
+                              <span className="text-[10px] font-black text-red-500 uppercase tracking-wider flex items-center justify-center gap-1">
+                                ■ VRM
+                              </span>
+                              <div className="w-full sm:w-[56px] h-[40px] rounded-xl bg-[#060913] border border-red-500/50 shadow-[0_0_8px_rgba(239,68,68,0.15)] flex items-center justify-center">
+                                <input 
+                                  type="number"
+                                  inputMode="numeric"
+                                  min="0"
+                                  value={st.redCards || 0}
+                                  onChange={(e) => handleStatChange(p.id, 'redCards', e.target.value)}
+                                  className="w-full h-full bg-transparent text-center font-bold text-white text-sm focus:outline-none"
+                                />
+                              </div>
                             </div>
 
                           </div>

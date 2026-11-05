@@ -12,7 +12,7 @@ interface SubscriptionGuardProps {
  * Se não tiver, redireciona para /subscription-expired.
  */
 const SubscriptionGuard: React.FC<SubscriptionGuardProps> = ({ children }) => {
-  const { loading, currentOrganization, isSubscriptionActive } = useOrganization();
+  const { loading, currentOrganization, isSubscriptionActive, isSuperAdmin } = useOrganization();
 
   if (loading) {
     return (
@@ -23,6 +23,11 @@ const SubscriptionGuard: React.FC<SubscriptionGuardProps> = ({ children }) => {
         </div>
       </div>
     );
+  }
+
+  // Super ADM tem bypass administrativo incondicional para entrar no app
+  if (isSuperAdmin) {
+    return <>{children}</>;
   }
 
   // Sem organização selecionada -> ProtectedRoute cuida

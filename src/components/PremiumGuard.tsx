@@ -9,7 +9,7 @@ interface PremiumGuardProps {
 
 const PremiumGuard: React.FC<PremiumGuardProps> = ({ children }) => {
   const { loading: authLoading } = useAuth();
-  const { loading: orgLoading, hasPremiumAccess } = useOrganization();
+  const { loading: orgLoading, effectivePremiumAccess } = useOrganization();
   const navigate = useNavigate();
 
   if (authLoading || orgLoading) {
@@ -26,7 +26,7 @@ const PremiumGuard: React.FC<PremiumGuardProps> = ({ children }) => {
     );
   }
 
-  if (hasPremiumAccess) {
+  if (effectivePremiumAccess) {
     return <>{children}</>;
   }
 
@@ -53,7 +53,7 @@ const PremiumGuard: React.FC<PremiumGuardProps> = ({ children }) => {
       </div>
       
       <button 
-        onClick={() => navigate('/settings')} 
+        onClick={() => navigate('/landing', { state: { showPlans: true, highlightPlan: 'premium' } })} 
         className="group relative flex justify-center items-center gap-2 rounded-xl bg-gradient-to-r from-neon-orange to-orange-500 py-3 px-8 text-sm font-black uppercase text-dark-950 shadow-[0_0_20px_rgba(255,153,0,0.2)] hover:shadow-[0_0_30px_rgba(255,153,0,0.4)] hover:scale-[1.02] transition-all cursor-pointer"
       >
         <i className="fa-solid fa-crown"></i>

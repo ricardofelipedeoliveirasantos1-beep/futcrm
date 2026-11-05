@@ -25,6 +25,8 @@ import Finance from './pages/Finance';
 import Notices from './pages/Notices';
 import Settings from './pages/Settings';
 import SubscriptionExpiredPage from './pages/SubscriptionExpiredPage';
+import AuthCallback from './pages/AuthCallback';
+import VerifyPhone from './pages/VerifyPhone';
 
 // Admin Pages
 import SuperAdminPage from './pages/admin/SuperAdminPage';
@@ -62,6 +64,8 @@ const App: React.FC = () => {
         <Route path="/landing" element={<SaasLanding />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
+        <Route path="/auth/callback" element={<AuthCallback />} />
+        <Route path="/verify-phone" element={<RequireAuth><VerifyPhone /></RequireAuth>} />
 
         {/* Organization Onboarding (Requires Auth) */}
         <Route
@@ -100,7 +104,6 @@ const App: React.FC = () => {
             <Route path="matches" element={<Matches />} />
             <Route path="statistics" element={<Statistics />} />
             <Route path="history" element={<History />} />
-            <Route path="monthly" element={<MonthlyPayments />} />
             <Route path="settings" element={<Settings />} />
 
             {/* Premium Routes */}
@@ -112,8 +115,10 @@ const App: React.FC = () => {
               }
             >
               <Route path="ranking" element={<Ranking />} />
+              <Route path="monthly" element={<MonthlyPayments />} />
               <Route path="finance" element={<Finance />} />
               <Route path="notices" element={<Notices />} />
+              <Route path="reports" element={<Navigate to="/dashboard" replace />} />
             </Route>
           </Route>
         </Route>

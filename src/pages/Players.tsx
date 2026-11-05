@@ -1,14 +1,14 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import type { Player } from '../types';
+import type { Player, MatchFormat } from '../types';
 import PlayerCard from '../components/players/PlayerCard';
 import PlayerModal from '../components/players/PlayerModal';
-import TestDataGenerator from '../components/players/TestDataGenerator';
 import { useOrganization } from '../store/OrganizationContext';
 import { playerService } from '../services/playerService';
 
 const Players: React.FC = () => {
   const { currentOrganization, role } = useOrganization();
   const organizationId = currentOrganization?.id;
+  const activeFormat: MatchFormat = (currentOrganization?.game_format as MatchFormat) || 'Fut7';
 
   const [players, setPlayers] = useState<Player[]>([]);
   const [loading, setLoading] = useState(true);
@@ -19,6 +19,16 @@ const Players: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [playerToEdit, setPlayerToEdit] = useState<Player | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  
+  // Custom Toast State
+  const [toast, setToast] = useState<{
+    show: boolean;
+    title: string;
+    playerName: string;
+    category: string;
+    isEdit: boolean;
+  } | null>(null);
 
   const canEdit = role ? ['proprietario', 'administrador', 'assistente'].includes(role) : false;
 
@@ -27,7 +37,7 @@ const Players: React.FC = () => {
     try {
       setLoading(true);
       setError(null);
-      const data = await playerService.getPlayers(organizationId);
+      const data = await playerService.getPlayers(organizationId, activeFormat);
       setPlayers(data);
     } catch (err: any) {
       setError(err.message || 'Erro ao carregar jogadores.');
@@ -38,7 +48,7 @@ const Players: React.FC = () => {
 
   useEffect(() => {
     fetchPlayers();
-  }, [organizationId]);
+  }, [organizationId, activeFormat]);
 
   const totalPlayers = players.length;
   const mensalistasCount = players.filter(p => p.category === 'mensalista').length;
@@ -75,6 +85,7 @@ const Players: React.FC = () => {
     if (!organizationId) return;
     try {
       setIsSaving(true);
+      setSaveError(null);
       
       let finalPhotoUrl = playerData.photo_url;
       if (photoFile) {
@@ -86,16 +97,36 @@ const Players: React.FC = () => {
         photo_url: finalPhotoUrl
       };
 
-      if (playerToEdit?.id) {
-        await playerService.updatePlayer(playerToEdit.id, finalPlayerData, organizationId);
+      const isEdit = !!playerToEdit?.id;
+      if (isEdit) {
+        await playerService.updatePlayer(playerToEdit!.id, finalPlayerData, organizationId);
       } else {
-        await playerService.createPlayer(finalPlayerData, organizationId);
+        await playerService.createPlayer({ ...finalPlayerData, game_format: activeFormat }, organizationId, activeFormat);
       }
+      
+      // Sucesso
       setIsModalOpen(false);
       setPlayerToEdit(null);
-      await fetchPlayers();
+      await fetchPlayers(); // Atualiza a fonte global instantaneamente (Supabase)
+      
+      // Dispara o Toast
+      setToast({
+        show: true,
+        title: isEdit ? 'JOGADOR ATUALIZADO COM SUCESSO' : 'JOGADOR SALVO COM SUCESSO',
+        playerName: finalPlayerData.name || '',
+        category: finalPlayerData.category || 'mensalista',
+        isEdit
+      });
+      
+      // Auto-esconder toast após 3 segundos
+      setTimeout(() => {
+        setToast(null);
+      }, 3000);
+      
     } catch (err: any) {
-      alert(err.message || 'Erro ao salvar jogador.');
+      console.error("Erro ao salvar jogador:", err);
+      // Mantém o modal aberto e exibe erro amigável na tela
+      setSaveError("Não foi possível salvar o jogador. Verifique os dados e tente novamente.");
     } finally {
       setIsSaving(false);
     }
@@ -122,6 +153,7 @@ const Players: React.FC = () => {
 
   const openNewPlayerModal = () => {
     setPlayerToEdit(null);
+    setSaveError(null);
     setIsModalOpen(true);
   };
 
@@ -146,22 +178,25 @@ const Players: React.FC = () => {
   }
 
   return (
-    <div className="flex-1 flex flex-col pt-16 md:pt-0 pb-20 md:pb-6 relative h-full">
-      <div className="p-4 md:p-6 lg:p-8 md:max-w-4xl lg:max-w-6xl w-full mx-auto flex-1 flex flex-col overflow-y-auto custom-scrollbar">
+    <>
+      <div className="w-full max-w-4xl lg:max-w-6xl mx-auto space-y-6">
         
-        {/* GERADOR DE TESTES LOCAIS */}
-        {organizationId && (
-          <TestDataGenerator organizationId={organizationId} onSuccess={fetchPlayers} />
-        )}
-
         {/* Título e Subtítulo - Reorganizado para ficar alinhado */}
-        <div className="mb-6">
-          <h2 className="text-xl md:text-2xl font-black text-white uppercase tracking-tight">Gestão de Jogadores</h2>
-          <p className="text-xs md:text-sm text-slate-400">Gerencie o plantel do seu time.</p>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 className="text-xl md:text-2xl font-black text-white uppercase tracking-tight">Gestão de Jogadores</h2>
+            <p className="text-xs md:text-sm text-slate-400">Gerencie o plantel do seu time.</p>
+          </div>
+          <div className="flex items-center gap-2 self-start sm:self-auto">
+            <span className="px-3 py-1 rounded-xl bg-neon-cyan/10 border border-neon-cyan/40 text-neon-cyan font-black text-xs uppercase tracking-wider shadow-[0_0_8px_rgba(0,240,255,0.15)] flex items-center gap-1.5">
+              <i className="fa-solid fa-futbol text-xs"></i>
+              Modalidade: {activeFormat.toUpperCase()}
+            </span>
+          </div>
         </div>
 
       {/* BOTÃO NOVO JOGADOR ALINHADO À DIREITA */}
-      <div className="flex justify-end mb-4">
+      <div className="flex justify-end">
         {canEdit && (
           <button 
             onClick={openNewPlayerModal} 
@@ -174,7 +209,7 @@ const Players: React.FC = () => {
       </div>
 
       {/* CAMPO DE PESQUISA */}
-      <div className="bg-dark-900 border border-white/10 rounded-2xl p-2 sm:p-3 shadow-lg w-full mb-6">
+      <div className="bg-dark-900 border border-white/10 rounded-2xl p-2 sm:p-3 shadow-lg w-full">
         <div className="relative flex items-center">
           <i className="fa-solid fa-magnifying-glass absolute left-3 text-slate-500 text-sm"></i>
           <input 
@@ -188,7 +223,7 @@ const Players: React.FC = () => {
       </div>
 
       {/* 3 CARDS (TODOS, MENSALISTAS, DIARISTAS) */}
-      <div className="grid grid-cols-3 gap-2 sm:gap-3 mb-6">
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
         <div onClick={() => setFilterCategory('todos')} className={`py-2 px-1 sm:py-3 rounded-xl sm:rounded-2xl flex flex-col justify-center items-center cursor-pointer border transition-all h-[64px] sm:h-[72px] ${filterCategory === 'todos' ? 'border-blue-500/80 bg-blue-500/20 shadow-[0_0_15px_rgba(59,130,246,0.15)]' : 'border-blue-500/30 bg-blue-500/5 hover:bg-blue-500/10'}`}>
           <span className="text-blue-400 font-black text-[10px] sm:text-xs uppercase tracking-wider text-center">TODOS</span>
           <span className="text-lg sm:text-xl font-black text-white text-center leading-none mt-1">{totalPlayers}</span>
@@ -205,7 +240,7 @@ const Players: React.FC = () => {
         </div>
       </div>
 
-      <div className="space-y-2 pb-20">
+      <div className="space-y-2">
         {filteredPlayers.length === 0 ? (
           <div className="text-center py-10">
             <i className="fa-solid fa-users-slash text-3xl text-slate-600 mb-3"></i>
@@ -233,8 +268,42 @@ const Players: React.FC = () => {
         onDelete={handleDeletePlayer}
         playerToEdit={playerToEdit} 
         isSaving={isSaving}
+        saveError={saveError}
+        gameFormat={activeFormat}
       />
-    </div>
+
+      {/* TOAST DE SUCESSO */}
+      {toast?.show && (
+        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-[100] animate-in slide-in-from-bottom-5 fade-in duration-300">
+          <div className="bg-dark-900 border-2 border-neon-cyan/50 shadow-[0_0_30px_rgba(0,255,255,0.2)] rounded-2xl p-4 flex items-start gap-4 min-w-[320px] relative">
+            <button 
+              onClick={() => setToast(null)}
+              className="absolute top-2 right-2 text-slate-500 hover:text-white transition-colors"
+            >
+              <i className="fa-solid fa-xmark"></i>
+            </button>
+            <div className="w-10 h-10 rounded-full bg-neon-cyan/20 flex items-center justify-center shrink-0 border border-neon-cyan/30 text-neon-cyan mt-0.5">
+              <i className="fa-solid fa-check text-xl"></i>
+            </div>
+            <div>
+              <p className="text-neon-cyan font-black text-xs uppercase tracking-wider mb-1">
+                {toast.title}
+              </p>
+              <p className="text-white font-bold text-lg leading-tight mb-1">
+                {toast.playerName}
+              </p>
+              <span className={`inline-block text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded border ${
+                toast.category === 'mensalista' 
+                  ? 'bg-neon-green/10 text-neon-green border-neon-green/30' 
+                  : 'bg-neon-orange/10 text-neon-orange border-neon-orange/30'
+              }`}>
+                {toast.category}
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 };
 

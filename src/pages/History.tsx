@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { useAppContext } from '../store/AppContext';
 import { useOrganization } from '../store/OrganizationContext';
 import { matchService } from '../services/matchService';
-import type { MatchStats } from '../types';
+import type { MatchStats, MatchFormat } from '../types';
 import { getPositionStyle } from '../utils/positionColors';
 import { 
   ChevronRight, 
@@ -22,6 +22,7 @@ const History: React.FC = () => {
   const { state, updateState } = useAppContext();
   const { currentOrganization } = useOrganization();
   const organizationId = currentOrganization?.id;
+  const activeFormat: MatchFormat = (currentOrganization?.game_format as MatchFormat) || 'Fut7';
   
   // Partida selecionada para exibir a tela "Histórico > Detalhes da Partida"
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
@@ -30,11 +31,11 @@ const History: React.FC = () => {
   const [teamCollapsedState, setTeamCollapsedState] = useState<Record<string, boolean>>({});
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
 
-  // Carregar dados atualizados do Supabase ao montar/mudar organização
+  // Carregar dados atualizados do Supabase ao montar/mudar organização ou modalidade
   useEffect(() => {
     if (!organizationId) return;
-    matchService.getMatchHistoryFromSupabase(organizationId).then(dbMatches => {
-      if (dbMatches && dbMatches.length > 0) {
+    matchService.getMatchHistoryFromSupabase(organizationId, activeFormat).then(dbMatches => {
+      if (dbMatches) {
         const mergedHistory = dbMatches;
         const recalculatedPlayers = matchService.recalculatePlayerTotalsFromHistory(state.players, mergedHistory);
         updateState({
@@ -43,7 +44,7 @@ const History: React.FC = () => {
         });
       }
     });
-  }, [organizationId]);
+  }, [organizationId, activeFormat]);
 
   const selectedMatch = useMemo(() => {
     if (!selectedMatchId) return null;
@@ -226,9 +227,14 @@ const History: React.FC = () => {
   if (!selectedMatch || !currentMatch) {
     return (
       <div className="space-y-6 pb-24 max-w-5xl mx-auto">
-        <div>
-          <h1 className="text-xl font-black text-white uppercase tracking-wider">Histórico de Partidas</h1>
-          <p className="text-xs text-slate-400">Consulte partidas finalizadas e visualize a súmula detalhada dos jogos.</p>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h1 className="text-xl font-black text-white uppercase tracking-wider">Histórico de Partidas</h1>
+            <p className="text-xs text-slate-400">Consulte partidas finalizadas e visualize a súmula detalhada dos jogos.</p>
+          </div>
+          <span className="px-3 py-1 rounded-xl bg-neon-cyan/10 border border-neon-cyan/40 text-neon-cyan font-black text-xs uppercase tracking-wider shadow-[0_0_8px_rgba(0,240,255,0.15)] flex items-center gap-1.5 self-start sm:self-auto">
+            ⚽ {activeFormat.toUpperCase()}
+          </span>
         </div>
 
         {!state.history || state.history.length === 0 ? (

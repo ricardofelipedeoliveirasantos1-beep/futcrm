@@ -3,8 +3,8 @@ import { useAppContext } from '../store/AppContext';
 import { useOrganization } from '../store/OrganizationContext';
 import { playerService } from '../services/playerService';
 import { matchService } from '../services/matchService';
-import { DEV_TEST_PLAYERS } from '../data/devTestPlayers';
 import type { MatchFormat, LegacyPlayer, Player, MatchStats } from '../types';
+import { getPositionLabel } from '../utils/positionColors';
 import clsx from 'clsx';
 import { useNavigate } from 'react-router-dom';
 
@@ -55,17 +55,45 @@ const Matches: React.FC = () => {
   const [collapsedTeams, setCollapsedTeams] = useState<Record<string, boolean>>({});
 
   // Colors mapping
-  const posNames: Record<string, string> = { goleiro: 'GOLEIROS', zagueiro: 'ZAGUEIROS', lateral: 'LATERAIS', volante: 'VOLANTES', meia: 'MEIAS', atacante: 'ATACANTES', ala: 'ALAS', pivo: 'PIVÔS' };
+  const posNames: Record<string, string> = { 
+    goleiro: 'GOLEIRO', 
+    fixo: 'FIXO (ZAGA)',
+    'fixo (zaga)': 'FIXO (ZAGA)',
+    zagueiro: 'ZAGUEIRO', 
+    lateral: 'LATERAL', 
+    volante: 'VOLANTE', 
+    meia: 'MEIA', 
+    atacante: 'ATACANTE', 
+    ala: 'ALA', 
+    pivo: 'PIVÔ',
+    'pivô': 'PIVÔ',
+  };
+
   const posColors: Record<string, string> = {
     goleiro: 'text-amber-400',
+    fixo: 'text-red-500',
+    'fixo (zaga)': 'text-red-500',
     zagueiro: 'text-red-500',
     lateral: 'text-orange-500',
     volante: 'text-purple-500',
     meia: 'text-fuchsia-400',
     ala: 'text-sky-400',
     atacante: 'text-blue-500',
-    pivo: 'text-pink-400'
+    pivo: 'text-pink-400',
+    'pivô': 'text-pink-400',
   };
+
+  const activeFormat: MatchFormat = (currentOrganization?.game_format as MatchFormat) || state.currentFormat || 'Fut7';
+
+  // Sincroniza automaticamente a modalidade ativa das configurações
+  useEffect(() => {
+    if (state.currentFormat !== activeFormat) {
+      updateState({ currentFormat: activeFormat });
+    }
+    if (activeFormat === 'Fut11' && state.currentTeamCount > 2) {
+      updateState({ currentTeamCount: 2 });
+    }
+  }, [activeFormat, state.currentFormat, state.currentTeamCount, updateState]);
 
   useEffect(() => {
     if (!organizationId) {
@@ -75,13 +103,8 @@ const Matches: React.FC = () => {
     const fetchPlayers = async () => {
       try {
         setLoading(true);
-        const data = await playerService.getPlayers(organizationId);
-        let allPlayers = data;
-        const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-        if (import.meta.env.DEV || isLocal) {
-          allPlayers = [...data, ...DEV_TEST_PLAYERS];
-        }
-        setRealPlayers(allPlayers);
+        const data = await playerService.getPlayers(organizationId, activeFormat);
+        setRealPlayers(data);
       } catch (err) {
         console.error('Erro ao carregar jogadores na partida', err);
       } finally {
@@ -89,30 +112,39 @@ const Matches: React.FC = () => {
       }
     };
     fetchPlayers();
-  }, [organizationId]);
+  }, [organizationId, activeFormat]);
 
-  const handleFormatSelect = (fmt: MatchFormat) => {
-    updateState({ currentFormat: fmt });
-    if (fmt === 'Fut11') {
-      updateState({ currentTeamCount: 2 });
-    }
+  const getActivePositions = (fmt: MatchFormat): string[] => {
+    if (fmt === 'Fut5') return ['goleiro', 'fixo', 'ala', 'pivo'];
+    if (fmt === 'Fut7') return ['goleiro', 'zagueiro', 'meia', 'atacante'];
+    // Fut11: exatamente 6 posições oficiais
+    return ['goleiro', 'zagueiro', 'lateral', 'volante', 'meia', 'atacante'];
   };
 
-  const getActivePositions = (fmt: MatchFormat) => {
-    if (fmt === 'Fut5') return ['goleiro', 'zagueiro', 'ala', 'pivo'];
-    return ['goleiro', 'zagueiro', 'lateral', 'volante', 'meia', 'ala', 'atacante'];
-  };
-
-  const getMappedPosition = (playerPos: string | null, fmt: MatchFormat) => {
-    const p = (playerPos || 'goleiro').toLowerCase();
+  const getMappedPosition = (playerPos: string | null, fmt: MatchFormat): string => {
+    const p = (playerPos || 'goleiro').toLowerCase().trim();
     if (fmt === 'Fut5') {
       if (p === 'goleiro') return 'goleiro';
-      if (p === 'zagueiro') return 'zagueiro';
-      if (p === 'lateral' || p === 'meia' || p === 'volante' || p === 'ala') return 'ala';
-      if (p === 'atacante') return 'pivo';
+      if (p === 'fixo' || p === 'fixo (zaga)' || p === 'zaga' || p === 'zagueiro') return 'fixo';
+      if (p === 'ala' || p === 'lateral' || p === 'volante' || p === 'meia') return 'ala';
+      if (p === 'pivo' || p === 'pivô' || p === 'atacante') return 'pivo';
       return 'ala';
     }
-    return p;
+    if (fmt === 'Fut7') {
+      if (p === 'goleiro') return 'goleiro';
+      if (p === 'zagueiro' || p === 'fixo' || p === 'fixo (zaga)' || p === 'zaga' || p === 'lateral') return 'zagueiro';
+      if (p === 'meia' || p === 'volante' || p === 'ala') return 'meia';
+      if (p === 'atacante' || p === 'pivo' || p === 'pivô') return 'atacante';
+      return 'meia';
+    }
+    // Fut11 (6 posições oficiais: goleiro, zagueiro, lateral, volante, meia, atacante)
+    if (p === 'goleiro') return 'goleiro';
+    if (p === 'zagueiro' || p === 'fixo' || p === 'fixo (zaga)' || p === 'zaga') return 'zagueiro';
+    if (p === 'lateral') return 'lateral';
+    if (p === 'volante') return 'volante';
+    if (p === 'meia' || p === 'ala') return 'meia';
+    if (p === 'atacante' || p === 'pivo' || p === 'pivô') return 'atacante';
+    return 'meia';
   };
 
   const activePositions = getActivePositions(state.currentFormat);
@@ -156,14 +188,38 @@ const Matches: React.FC = () => {
   };
 
   // Helper to categorize/normalize positions
-  const getNormalizedRole = (pos: string | null): 'goleiro' | 'zagueiro' | 'meia' | 'atacante' | 'ala' => {
-    const p = (pos || 'goleiro').toLowerCase();
+  const getNormalizedRole = (pos: string | null, fmt: MatchFormat = state.currentFormat): 'goleiro' | 'zagueiro' | 'meia' | 'atacante' => {
+    const p = (pos || 'goleiro').toLowerCase().trim();
     if (p === 'goleiro') return 'goleiro';
-    if (p === 'zagueiro' || p === 'lateral') return 'zagueiro';
-    if (p === 'meia' || p === 'volante') return 'meia';
-    if (p === 'atacante') return 'atacante';
-    if (p === 'ala') return 'ala';
+
+    if (fmt === 'Fut5') {
+      if (p === 'fixo' || p === 'fixo (zaga)' || p === 'zaga' || p === 'zagueiro') return 'zagueiro'; // Setor Fixo (Zaga)
+      if (p === 'ala' || p === 'lateral' || p === 'volante' || p === 'meia') return 'meia'; // Setor Alas
+      if (p === 'pivo' || p === 'pivô' || p === 'atacante') return 'atacante'; // Setor Pivô
+      return 'meia';
+    }
+
+    if (fmt === 'Fut7') {
+      if (p === 'zagueiro' || p === 'fixo' || p === 'fixo (zaga)' || p === 'zaga' || p === 'lateral') return 'zagueiro';
+      if (p === 'meia' || p === 'volante' || p === 'ala') return 'meia';
+      if (p === 'atacante' || p === 'pivo' || p === 'pivô') return 'atacante';
+      return 'meia';
+    }
+
+    // Fut11
+    if (p === 'zagueiro' || p === 'lateral' || p === 'fixo' || p === 'fixo (zaga)' || p === 'zaga') return 'zagueiro';
+    if (p === 'meia' || p === 'volante' || p === 'ala') return 'meia';
+    if (p === 'atacante' || p === 'pivo' || p === 'pivô') return 'atacante';
     return 'meia';
+  };
+
+  const getTeamColor = (teamName: string, defaultColor: string) => {
+    const n = teamName.toUpperCase();
+    if (n.includes('AZUL')) return '#00ffff'; // neon-cyan
+    if (n.includes('AMARELO')) return '#facc15'; // yellow
+    if (n.includes('VERDE')) return '#39ff14'; // neon-green
+    if (n.includes('VERMELHO')) return '#ef4444'; // red
+    return defaultColor;
   };
 
   // Sorteio Equilibrado por Posição (Serpentina) - Flexibilizado (Posição é preferência)
@@ -171,130 +227,173 @@ const Matches: React.FC = () => {
     setValidationError(null);
     const N = state.currentTeamCount;
 
-    // Apenas validar a quantidade total de jogadores (exatamente 7 por time para Fut7)
-    const targetTotal = N * 7;
-    if (confirmedPlayers.length !== targetTotal) {
-      setValidationError(`Quantidade de jogadores selecionada incorreta. Para ${N} times no Fut7, selecione exatamente ${targetTotal} jogadores (atualmente selecionados: ${confirmedPlayers.length}).`);
+    // Apenas validar se há jogadores suficientes para formar pelo menos 1 jogador por time
+    if (confirmedPlayers.length < N) {
+      setValidationError(`Não há jogadores suficientes para formar os ${N} times.`);
       return;
     }
 
-    // Categorizar jogadores confirmados pelas posições originais preferidas
-    const goleiros = confirmedPlayers.filter(p => getNormalizedRole(p.position) === 'goleiro');
-    const defensores = confirmedPlayers.filter(p => getNormalizedRole(p.position) === 'zagueiro');
-    const meias = confirmedPlayers.filter(p => getNormalizedRole(p.position) === 'meia');
-    const atacantes = confirmedPlayers.filter(p => getNormalizedRole(p.position) === 'atacante');
-    const alas = confirmedPlayers.filter(p => getNormalizedRole(p.position) === 'ala');
+    const maxCapacity = state.currentFormat === 'Fut11' ? 11 : state.currentFormat === 'Fut5' ? 5 : 7;
+    const baseQuota = Math.floor(confirmedPlayers.length / N);
+    const remainder = confirmedPlayers.length % N;
 
-    // Embaralhar as listas antes de distribuir
+    // Preparar os times vazios com suas cotas ideais
+    const tempTeams = Array.from({ length: N }, (_, idx) => {
+      const name = state.customTeamNames[idx] || `Time ${idx + 1}`;
+      const defaultColor = state.teamColors[idx] || (idx === 0 ? '#3b82f6' : idx === 1 ? '#ef4444' : idx === 2 ? '#10b981' : '#f59e0b');
+      const color = getTeamColor(name, defaultColor);
+
+      return {
+        id: `team-${Date.now()}-${idx}`,
+        name,
+        color,
+        capacity: Math.min(baseQuota + (idx < remainder ? 1 : 0), maxCapacity),
+        players: [] as AssignedPlayer[]
+      };
+    });
+
     const shuffle = <T,>(arr: T[]): T[] => [...arr].sort(() => Math.random() - 0.5);
-    const shufGols = shuffle(goleiros);
-    const shufDefs = shuffle(defensores);
-    const shufMeis = shuffle(meias);
-    const shufAtas = shuffle(atacantes);
-    const shufAlas = shuffle(alas);
 
-    // Preparar os times vazios
-    const tempTeams = Array.from({ length: N }, (_, idx) => ({
-      id: `team-${Date.now()}-${idx}`,
-      name: state.customTeamNames[idx] || `Time ${idx + 1}`,
-      color: state.teamColors[idx] || (idx === 0 ? '#3b82f6' : idx === 1 ? '#ef4444' : idx === 2 ? '#10b981' : '#f59e0b'),
-      players: [] as AssignedPlayer[]
-    }));
+    // Piscinas por afinidade de acordo com a modalidade
+    let poolGol: AssignedPlayer[] = [];
+    let poolDef: AssignedPlayer[] = [];
+    let poolMei: AssignedPlayer[] = [];
+    let poolAta: AssignedPlayer[] = [];
 
-    // Etapa 1: Distribuir posições preferidas nos slots ideais
-    let golIdx = 0;
-    let defIdx = 0;
-    let meiIdx = 0;
-    let ataIdx = 0;
+    const isFut5 = state.currentFormat === 'Fut5';
+    const isFut7 = state.currentFormat === 'Fut7';
 
-    // Goleiros (1 slot por time)
-    for (let t = 0; t < N; t++) {
-      if (golIdx < shufGols.length) {
-        const p = shufGols[golIdx++];
-        p.assignedRole = 'goleiro';
-        tempTeams[t].players.push(p);
-      }
+    if (isFut5) {
+      // FUT5: Goleiro (1), Fixo (Zaga) (1), Ala (2), Pivô (1)
+      const pGol = shuffle(confirmedPlayers.filter(p => (p.position || '').toLowerCase().trim() === 'goleiro'));
+      const pFixo = shuffle(confirmedPlayers.filter(p => {
+        const pos = (p.position || '').toLowerCase().trim();
+        return pos === 'fixo' || pos === 'fixo (zaga)' || pos === 'zaga' || pos === 'zagueiro';
+      }));
+      const pAla = shuffle(confirmedPlayers.filter(p => {
+        const pos = (p.position || '').toLowerCase().trim();
+        return pos === 'ala' || pos === 'lateral' || pos === 'volante' || pos === 'meia';
+      }));
+      const pPivo = shuffle(confirmedPlayers.filter(p => {
+        const pos = (p.position || '').toLowerCase().trim();
+        return pos === 'pivo' || pos === 'pivô' || pos === 'atacante';
+      }));
+
+      poolGol = pGol;
+      poolDef = [...pFixo, ...pAla, ...pPivo];
+      poolMei = [...pAla, ...pFixo, ...pPivo];
+      poolAta = [...pPivo, ...pAla, ...pFixo];
+    } else if (isFut7) {
+      // FUT7: Goleiro (1), Zagueiro (2), Meia (2), Atacante (2)
+      const pGol = shuffle(confirmedPlayers.filter(p => (p.position || '').toLowerCase().trim() === 'goleiro'));
+      const pZag = shuffle(confirmedPlayers.filter(p => {
+        const pos = (p.position || '').toLowerCase().trim();
+        return pos === 'zagueiro' || pos === 'fixo' || pos === 'fixo (zaga)' || pos === 'zaga' || pos === 'lateral';
+      }));
+      const pMei = shuffle(confirmedPlayers.filter(p => {
+        const pos = (p.position || '').toLowerCase().trim();
+        return pos === 'meia' || pos === 'volante' || pos === 'ala';
+      }));
+      const pAta = shuffle(confirmedPlayers.filter(p => {
+        const pos = (p.position || '').toLowerCase().trim();
+        return pos === 'atacante' || pos === 'pivo' || pos === 'pivô';
+      }));
+
+      poolGol = pGol;
+      poolDef = [...pZag, ...pMei, ...pAta];
+      poolMei = [...pMei, ...pZag, ...pAta];
+      poolAta = [...pAta, ...pMei, ...pZag];
+    } else {
+      // FUT11: 6 posições oficiais: Goleiro (1), Defesa [Zagueiro+Lateral] (4), Meio [Volante+Meia] (4), Ataque [Atacante] (2) -> 11
+      const pGol = shuffle(confirmedPlayers.filter(p => (p.position || '').toLowerCase().trim() === 'goleiro'));
+      const pZag = shuffle(confirmedPlayers.filter(p => {
+        const pos = (p.position || '').toLowerCase().trim();
+        return pos === 'zagueiro' || pos === 'fixo' || pos === 'fixo (zaga)' || pos === 'zaga';
+      }));
+      const pLat = shuffle(confirmedPlayers.filter(p => (p.position || '').toLowerCase().trim() === 'lateral'));
+      const pVol = shuffle(confirmedPlayers.filter(p => (p.position || '').toLowerCase().trim() === 'volante'));
+      const pMei = shuffle(confirmedPlayers.filter(p => {
+        const pos = (p.position || '').toLowerCase().trim();
+        return pos === 'meia' || pos === 'ala';
+      }));
+      const pAta = shuffle(confirmedPlayers.filter(p => {
+        const pos = (p.position || '').toLowerCase().trim();
+        return pos === 'atacante' || pos === 'pivo' || pos === 'pivô';
+      }));
+
+      poolGol = pGol;
+      poolDef = [...pZag, ...pLat, ...pVol, ...pMei, ...pAta];
+      poolMei = [...pVol, ...pMei, ...pLat, ...pZag, ...pAta];
+      poolAta = [...pAta, ...pMei, ...pVol, ...pLat, ...pZag];
     }
 
-    // Defensores (2 slots por time - serpentina)
-    for (let r = 0; r < 2; r++) {
-      const order = r % 2 === 0 ? Array.from({ length: N }, (_, i) => i) : Array.from({ length: N }, (_, i) => N - 1 - i);
-      for (let t of order) {
-        if (defIdx < shufDefs.length) {
-          const p = shufDefs[defIdx++];
-          p.assignedRole = 'zagueiro';
-          tempTeams[t].players.push(p);
-        }
-      }
-    }
+    const usedIds = new Set<string>();
 
-    // Meias (2 slots por time - serpentina)
-    for (let r = 0; r < 2; r++) {
-      const order = r % 2 === 0 ? Array.from({ length: N }, (_, i) => i) : Array.from({ length: N }, (_, i) => N - 1 - i);
-      for (let t of order) {
-        if (meiIdx < shufMeis.length) {
-          const p = shufMeis[meiIdx++];
-          p.assignedRole = 'meia';
-          tempTeams[t].players.push(p);
-        }
-      }
-    }
-
-    // Atacantes (2 slots por time - serpentina)
-    for (let r = 0; r < 2; r++) {
-      const order = r % 2 === 0 ? Array.from({ length: N }, (_, i) => i) : Array.from({ length: N }, (_, i) => N - 1 - i);
-      for (let t of order) {
-        if (ataIdx < shufAtas.length) {
-          const p = shufAtas[ataIdx++];
-          p.assignedRole = 'atacante';
-          tempTeams[t].players.push(p);
-        }
-      }
-    }
-
-    // Etapa 2: Reunir todos os jogadores restantes (sobras de posições + Alas flexíveis)
-    const leftoverGols = shufGols.slice(golIdx);
-    const leftoverDefs = shufDefs.slice(defIdx);
-    const leftoverMeis = shufMeis.slice(meiIdx);
-    const leftoverAtas = shufAtas.slice(ataIdx);
-
-    const unallocated = shuffle([
-      ...leftoverGols,
-      ...leftoverDefs,
-      ...leftoverMeis,
-      ...leftoverAtas,
-      ...shufAlas
-    ]);
-
-    // Etapa 3: Preencher as vagas vazias restantes de cada time (serpentina)
-    let unallocatedIdx = 0;
-    for (let r = 0; r < 7; r++) {
-      const isEvenRound = r % 2 === 0;
-      const order = isEvenRound 
-        ? Array.from({ length: N }, (_, i) => i)
-        : Array.from({ length: N }, (_, i) => N - 1 - i);
-
-      for (let t of order) {
-        const team = tempTeams[t];
-        if (team.players.length < 7 && unallocatedIdx < unallocated.length) {
-          const p = unallocated[unallocatedIdx++];
-          
-          // Encontrar qual cota está vaga neste time para atribuir o papel na UI
-          const countGol = team.players.filter(x => x.assignedRole === 'goleiro').length;
-          const countDef = team.players.filter(x => x.assignedRole === 'zagueiro').length;
-          const countMei = team.players.filter(x => x.assignedRole === 'meia').length;
-
-          if (countGol < 1) p.assignedRole = 'goleiro';
-          else if (countDef < 2) p.assignedRole = 'zagueiro';
-          else if (countMei < 2) p.assignedRole = 'meia';
-          else p.assignedRole = 'atacante';
-
+    const assignPlayer = (teamIndex: number, role: 'goleiro' | 'zagueiro' | 'meia' | 'atacante', pool: AssignedPlayer[]) => {
+      const team = tempTeams[teamIndex];
+      if (team.players.length >= team.capacity) return false;
+      
+      for (const p of pool) {
+        if (!usedIds.has(p.id)) {
+          usedIds.add(p.id);
+          p.assignedRole = role;
           team.players.push(p);
+          return true;
         }
+      }
+      return false;
+    };
+
+    // 1. Goleiros (1 por time)
+    for (let t = 0; t < N; t++) {
+      assignPlayer(t, 'goleiro', poolGol);
+    }
+
+    // 2. Defesa (FUT5: 1 Fixo (Zaga) | FUT7: 2 Zagueiros | FUT11: 4 Defensores)
+    const defSlots = state.currentFormat === 'Fut5' ? 1 : (state.currentFormat === 'Fut11' ? 4 : 2);
+    for (let s = 0; s < defSlots; s++) {
+      const order = s % 2 === 0 ? Array.from({ length: N }, (_, i) => i) : Array.from({ length: N }, (_, i) => N - 1 - i);
+      for (let t of order) assignPlayer(t, 'zagueiro', poolDef);
+    }
+
+    // 3. Meias / Alas (FUT5: 2 Alas | FUT7: 2 Meias | FUT11: 4 Meias)
+    const meiSlots = state.currentFormat === 'Fut5' ? 2 : (state.currentFormat === 'Fut11' ? 4 : 2);
+    for (let s = 0; s < meiSlots; s++) {
+      const order = s % 2 === 0 ? Array.from({ length: N }, (_, i) => i) : Array.from({ length: N }, (_, i) => N - 1 - i);
+      for (let t of order) assignPlayer(t, 'meia', poolMei);
+    }
+
+    // 4. Ataque / Pivô (FUT5: 1 Pivô | FUT7: 2 Atacantes | FUT11: 2 Atacantes)
+    const ataSlots = state.currentFormat === 'Fut5' ? 1 : (state.currentFormat === 'Fut11' ? 2 : 2);
+    for (let s = 0; s < ataSlots; s++) {
+      const order = s % 2 === 0 ? Array.from({ length: N }, (_, i) => i) : Array.from({ length: N }, (_, i) => N - 1 - i);
+      for (let t of order) assignPlayer(t, 'atacante', poolAta);
+    }
+
+    // 5. Sobras (Preenche até a cota)
+    const unallocated = shuffle(confirmedPlayers.filter(p => !usedIds.has(p.id)));
+    for (const p of unallocated) {
+      // Priorizar times com menos jogadores para balancear
+      const availableTeams = tempTeams.filter(t => t.players.length < t.capacity).sort((a, b) => a.players.length - b.players.length);
+      if (availableTeams.length > 0) {
+        const team = availableTeams[0];
+        
+        const countGol = team.players.filter(x => x.assignedRole === 'goleiro').length;
+        const countDef = team.players.filter(x => x.assignedRole === 'zagueiro').length;
+        const countMei = team.players.filter(x => x.assignedRole === 'meia').length;
+
+        if (countGol < 1) p.assignedRole = 'goleiro';
+        else if (countDef < defSlots) p.assignedRole = 'zagueiro';
+        else if (countMei < meiSlots) p.assignedRole = 'meia';
+        else p.assignedRole = 'atacante';
+
+        team.players.push(p);
+        usedIds.add(p.id);
       }
     }
 
-    setDraftTeams(tempTeams);
+    // Remover propriedade extra `capacity` que não existia no estado anterior
+    setDraftTeams(tempTeams.map(({ id, name, color, players }) => ({ id, name, color, players })));
     setDrawMode('balanced');
   };
 
@@ -303,13 +402,25 @@ const Matches: React.FC = () => {
     setValidationError(null);
     const N = state.currentTeamCount;
 
+    // Validar se há jogadores suficientes para formar pelo menos 1 jogador por time
+    if (confirmedPlayers.length < N) {
+      setValidationError(`Não há jogadores suficientes para formar os ${N} times.`);
+      return;
+    }
+
     // Criar times vazios
-    const tempTeams = Array.from({ length: N }, (_, idx) => ({
-      id: `team-${Date.now()}-${idx}`,
-      name: state.customTeamNames[idx] || `Time ${idx + 1}`,
-      color: state.teamColors[idx] || (idx === 0 ? '#3b82f6' : idx === 1 ? '#ef4444' : idx === 2 ? '#10b981' : '#f59e0b'),
-      players: [] as AssignedPlayer[]
-    }));
+    const tempTeams = Array.from({ length: N }, (_, idx) => {
+      const name = state.customTeamNames[idx] || `Time ${idx + 1}`;
+      const defaultColor = state.teamColors[idx] || (idx === 0 ? '#3b82f6' : idx === 1 ? '#ef4444' : idx === 2 ? '#10b981' : '#f59e0b');
+      const color = getTeamColor(name, defaultColor);
+
+      return {
+        id: `team-${Date.now()}-${idx}`,
+        name,
+        color,
+        players: [] as AssignedPlayer[]
+      };
+    });
 
     setDraftTeams(tempTeams);
     setDrawMode('manual');
@@ -321,13 +432,18 @@ const Matches: React.FC = () => {
     const targetTeam = draftTeams.find(t => t.id === teamId);
     if (!targetTeam) return;
 
-    // Validar apenas limite de tamanho (7 jogadores no Fut7)
-    if (targetTeam.players.length >= 7) {
-      alert(`Este time já atingiu a cota máxima de 7 jogadores.`);
+    const maxCapacity = state.currentFormat === 'Fut11' ? 11 : state.currentFormat === 'Fut5' ? 5 : 7;
+    // Validar apenas limite de tamanho da modalidade
+    if (targetTeam.players.length >= maxCapacity) {
+      alert(`Este time já atingiu a cota máxima de ${maxCapacity} jogadores.`);
       return;
     }
 
-    const role = getNormalizedRole(player.position);
+    const defSlots = state.currentFormat === 'Fut5' ? 1 : (state.currentFormat === 'Fut11' ? 4 : 2);
+    const meiSlots = state.currentFormat === 'Fut5' ? 2 : (state.currentFormat === 'Fut11' ? 4 : 2);
+    const ataSlots = state.currentFormat === 'Fut5' ? 1 : (state.currentFormat === 'Fut11' ? 2 : 2);
+
+    const role = getNormalizedRole(player.position, state.currentFormat);
     
     // Contar quem já está ocupando vagas no time
     const goleiros = targetTeam.players.filter(p => p.assignedRole === 'goleiro').length;
@@ -338,22 +454,17 @@ const Matches: React.FC = () => {
     // Atribuição de papel flexível baseada na melhor vaga livre
     if (role === 'goleiro' && goleiros < 1) {
       player.assignedRole = 'goleiro';
-    } else if (role === 'zagueiro' && defensores < 2) {
+    } else if (role === 'zagueiro' && defensores < defSlots) {
       player.assignedRole = 'zagueiro';
-    } else if (role === 'meia' && meias < 2) {
+    } else if (role === 'meia' && meias < meiSlots) {
       player.assignedRole = 'meia';
-    } else if (role === 'atacante' && atacantes < 2) {
+    } else if (role === 'atacante' && atacantes < ataSlots) {
       player.assignedRole = 'atacante';
-    } else if (role === 'ala') {
-      if (meias < 2) player.assignedRole = 'meia';
-      else if (atacantes < 2) player.assignedRole = 'atacante';
-      else if (defensores < 2) player.assignedRole = 'zagueiro';
-      else player.assignedRole = 'atacante';
     } else {
       // Se a posição preferida estiver ocupada, coloca no primeiro setor com vaga livre
       if (goleiros < 1) player.assignedRole = 'goleiro';
-      else if (defensores < 2) player.assignedRole = 'zagueiro';
-      else if (meias < 2) player.assignedRole = 'meia';
+      else if (defensores < defSlots) player.assignedRole = 'zagueiro';
+      else if (meias < meiSlots) player.assignedRole = 'meia';
       else player.assignedRole = 'atacante';
     }
 
@@ -398,8 +509,8 @@ const Matches: React.FC = () => {
       if (!p1 || !p2) return;
 
       // Alerta apenas informativo se as posições originais forem diferentes
-      const r1 = getNormalizedRole(p1.position);
-      const r2 = getNormalizedRole(p2.position);
+      const r1 = getNormalizedRole(p1.position, state.currentFormat);
+      const r2 = getNormalizedRole(p2.position, state.currentFormat);
       if (r1 !== r2) {
         if (!confirm('Atenção: Os jogadores selecionados têm funções diferentes. Isso pode desequilibrar a formação dos times. Deseja prosseguir?')) {
           setSwapOriginPlayerId(null);
@@ -446,10 +557,10 @@ const Matches: React.FC = () => {
 
   // Confirmar partida e salvar times
   const handleConfirmTeams = () => {
-    // Validar se todos os times estão completos com 7 jogadores
-    const isAnyTeamIncomplete = draftTeams.some(t => t.players.length !== 7);
-    if (isAnyTeamIncomplete) {
-      alert('Todos os times precisam ter exatamente 7 jogadores antes de confirmar a partida.');
+    // Validar se os times têm ao menos 1 jogador
+    const isAnyTeamEmpty = draftTeams.some(t => t.players.length === 0);
+    if (isAnyTeamEmpty) {
+      alert('Todos os times precisam ter pelo menos 1 jogador para iniciar a partida.');
       return;
     }
 
@@ -485,17 +596,12 @@ const Matches: React.FC = () => {
       };
     });
 
-    const hasDevPlayers = confirmedPlayers.some(p => p.id.startsWith('dev-player'));
-    if (hasDevPlayers) {
-      console.log('Aviso DEV: Partida com jogadores de teste em memória.');
-    }
-
     const newMatchStats: MatchStats = {
       id: `match-${Date.now()}`,
       date: new Date().toISOString(),
       location: 'Arena Ouro Preto',
       format: state.currentFormat,
-      status: 'EM ANDAMENTO',
+      status: 'in_progress',
       totalPlayers: confirmedPlayers.length,
       diaristasCount,
       diaristasTotalValue,
@@ -534,32 +640,25 @@ const Matches: React.FC = () => {
 
   return (
     <div className="space-y-6 pb-20">
-      <div>
-        <h1 className="text-xl font-black text-white uppercase tracking-wider">Montar Partida</h1>
-        <p className="text-xs text-slate-400">Selecione o formato e monte as equipes.</p>
+      {/* CABEÇALHO REORGANIZADO: MONTAR PARTIDA À ESQUERDA / MODALIDADE À DIREITA */}
+      <div className="flex items-center justify-between pb-1">
+        <div>
+          <h1 className="text-xl md:text-2xl font-black text-white uppercase tracking-wider">Montar Partida</h1>
+          <p className="text-xs text-slate-400">Monte as equipes para a partida atual.</p>
+        </div>
+        <div className="flex flex-col items-end gap-1 select-none">
+          <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Modalidade</span>
+          <div className="px-3.5 py-1.5 rounded-xl bg-dark-950 border border-neon-cyan/50 shadow-[0_0_12px_rgba(0,240,255,0.18)] flex items-center gap-1.5">
+            <span className="text-xs">⚽</span>
+            <span className="text-xs font-black text-neon-cyan tracking-wider uppercase">
+              {activeFormat.toUpperCase()}
+            </span>
+          </div>
+        </div>
       </div>
 
       {step === 'select' ? (
         <>
-          {/* FORMATO */}
-          <div className="neon-card rounded-2xl p-4 space-y-4">
-            <h2 className="text-sm font-black text-white uppercase tracking-wider">Formato do Jogo</h2>
-            <div className="grid grid-cols-3 gap-3">
-              {(['Fut5', 'Fut7', 'Fut11'] as MatchFormat[]).map(fmt => (
-                <button
-                  key={fmt}
-                  onClick={() => handleFormatSelect(fmt)}
-                  className={clsx(
-                    "p-2.5 rounded-xl border font-bold text-xs cursor-pointer transition",
-                    state.currentFormat === fmt ? "border-neon-cyan bg-neon-cyan/10 text-neon-cyan" : "border-white/10 bg-dark-950 text-slate-400 hover:border-white/30"
-                  )}
-                >
-                  {fmt}
-                </button>
-              ))}
-            </div>
-          </div>
-
           {/* QUANTIDADE DE TIMES */}
           <div translate="no" className="neon-card rounded-2xl p-4 space-y-4">
             <h2 className="text-sm font-black text-white uppercase tracking-wider">Quantidade de times</h2>
@@ -586,7 +685,11 @@ const Matches: React.FC = () => {
               <span className="text-xs text-neon-cyan font-bold">{selectedRealPlayers.length} selecionados</span>
             </div>
 
-            <div className="flex flex-wrap gap-2">
+            {/* GRADE DE POSIÇÕES DINÂMICA: FUT5 (2x2), FUT7 (2x2), FUT11 (3x2) */}
+            <div className={clsx(
+              "grid gap-2 sm:gap-2.5",
+              state.currentFormat === 'Fut11' ? "grid-cols-3" : "grid-cols-2"
+            )}>
               {activePositions.map(pos => {
                 const count = realPlayers.filter(p => getMappedPosition(p.position, state.currentFormat) === pos).length;
                 const isSelected = activePositionFilter === pos;
@@ -595,12 +698,21 @@ const Matches: React.FC = () => {
                     key={pos}
                     onClick={() => setActivePositionFilter(pos)}
                     className={clsx(
-                      "p-2 rounded-lg border font-bold text-xs flex justify-between items-center cursor-pointer transition min-w-[100px] flex-1",
-                      isSelected ? `border-white/40 bg-white/5 ${posColors[pos]}` : `border-white/10 bg-dark-950 ${posColors[pos]} opacity-60 hover:opacity-100`
+                      "p-2.5 sm:p-3 rounded-xl border flex items-center justify-between cursor-pointer transition select-none min-h-[44px]",
+                      isSelected 
+                        ? `border-white/40 bg-white/10 shadow-[0_0_12px_rgba(255,255,255,0.08)] ${posColors[pos]}` 
+                        : `border-white/5 bg-dark-950/80 ${posColors[pos]} opacity-60 hover:opacity-100 hover:border-white/20`
                     )}
                   >
-                    <span translate="no" className="uppercase tracking-wide">{posNames[pos]}</span>
-                    <span className="text-[10px] bg-dark-900 px-2 py-0.5 rounded-full text-white ml-2">{count}</span>
+                    <span translate="no" className="font-extrabold text-[10px] sm:text-xs uppercase tracking-wider truncate mr-1">
+                      {posNames[pos]}
+                    </span>
+                    <span className={clsx(
+                      "text-[10px] sm:text-[11px] font-black px-2 py-0.5 rounded-full shrink-0 transition-colors",
+                      isSelected ? "bg-white/15 text-white" : "bg-dark-900 text-slate-300"
+                    )}>
+                      {count}
+                    </span>
                   </button>
                 );
               })}
@@ -634,7 +746,7 @@ const Matches: React.FC = () => {
                             {isDevTest && <span className="text-[9px] bg-white/10 text-white/50 px-1.5 py-0.5 rounded-md font-bold uppercase tracking-wider">Teste</span>}
                           </div>
                           <div className="flex items-center gap-1 mt-0.5 text-[11px]">
-                            <span className={clsx("capitalize font-bold", posColor)}>{p.position || 'Sem posição'}</span>
+                            <span className={clsx("capitalize font-bold", posColor)}>{getPositionLabel(p.position)}</span>
                             <span className="text-slate-500 mx-1">•</span>
                             <span className={isDiarista ? 'text-neon-orange font-bold uppercase' : isMensalista ? 'text-neon-green font-bold uppercase' : 'text-slate-400'}>
                               {p.category || 'Desligado'}
@@ -798,7 +910,7 @@ const Matches: React.FC = () => {
                           "text-[10px] sm:text-[11px] font-medium capitalize mt-0.5 leading-none",
                           posColor
                         )}>
-                          {p.position || 'Sem posição'}
+                          {getPositionLabel(p.position)}
                         </span>
                       </div>
                     </div>
@@ -835,7 +947,20 @@ const Matches: React.FC = () => {
                 {draftTeams.map(t => {
                   const totalInTeam = t.players.length;
                   const isCollapsed = collapsedTeams[t.id] || false;
-                  const isComplete = totalInTeam === 7;
+                  const maxCapacity = state.currentFormat === 'Fut11' ? 11 : state.currentFormat === 'Fut5' ? 5 : 7;
+                  const isComplete = totalInTeam >= maxCapacity;
+
+                  const defSlots = state.currentFormat === 'Fut5' ? 1 : (state.currentFormat === 'Fut11' ? 4 : 2);
+                  const meiSlots = state.currentFormat === 'Fut5' ? 2 : (state.currentFormat === 'Fut11' ? 4 : 2);
+                  const ataSlots = state.currentFormat === 'Fut5' ? 1 : (state.currentFormat === 'Fut11' ? 2 : 2);
+
+                  const defLabel = state.currentFormat === 'Fut5' ? 'Fixo (Zaga)' : (state.currentFormat === 'Fut7' ? 'Zagueiros' : 'Defesa');
+                  const meiLabel = state.currentFormat === 'Fut5' ? 'Alas' : (state.currentFormat === 'Fut7' ? 'Meias' : 'Meio');
+                  const ataLabel = state.currentFormat === 'Fut5' ? 'Pivô' : (state.currentFormat === 'Fut7' ? 'Atacantes' : 'Ataque');
+
+                  const defShort = state.currentFormat === 'Fut5' ? 'FIX' : (state.currentFormat === 'Fut7' ? 'ZAG' : 'DEF');
+                  const meiShort = state.currentFormat === 'Fut5' ? 'ALA' : 'MEI';
+                  const ataShort = state.currentFormat === 'Fut5' ? 'PIV' : 'ATA';
 
                   // Agrupar visualmente por vaga atribuída no time
                   const goleiro = t.players.find(p => p.assignedRole === 'goleiro');
@@ -848,27 +973,28 @@ const Matches: React.FC = () => {
                       {/* Cabeçalho do Time (Área Clicável Inteira) */}
                       <div 
                         onClick={() => toggleTeamCollapse(t.id)}
-                        className="flex justify-between items-center pb-2 border-b border-white/5 cursor-pointer select-none group"
+                        className="flex items-center justify-between pb-2 border-b border-white/5 cursor-pointer select-none group"
                       >
-                        <div className="flex items-center gap-2">
-                          <span className="w-3 h-3 rounded-full" style={{ backgroundColor: t.color }}></span>
-                          <span className="font-black text-sm text-white uppercase group-hover:text-neon-cyan transition-colors">{t.name}</span>
-                          
-                          {/* Badge TIME COMPLETO */}
+                        {/* Esquerda: Cor + Nome */}
+                        <div className="flex items-center gap-2 flex-1 min-w-0 pr-2">
+                          <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: t.color }}></span>
+                          <span className="font-black text-sm text-white uppercase truncate group-hover:text-neon-cyan transition-colors">{t.name}</span>
+                        </div>
+                        
+                        {/* Direita: Status + Contador + Ícone */}
+                        <div className="flex items-center gap-2 shrink-0">
                           {isComplete ? (
-                            <span className="text-[9px] font-black text-neon-green bg-neon-green/10 border border-neon-green/20 px-2 py-0.5 rounded uppercase tracking-wider ml-2 animate-pulse">
+                            <span className="text-[9px] font-black text-neon-green bg-neon-green/10 border border-neon-green/20 px-1.5 py-0.5 rounded uppercase tracking-wider animate-pulse whitespace-nowrap">
                               Time Completo
                             </span>
                           ) : (
-                            <span className="text-[9px] font-black text-amber-500 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded uppercase tracking-wider ml-2">
-                              Incompleto
+                            <span className="text-[9px] font-black text-amber-500 bg-amber-500/10 border border-amber-500/20 px-1.5 py-0.5 rounded uppercase tracking-wider whitespace-nowrap">
+                              {maxCapacity - totalInTeam === 1 ? 'Falta 1' : `Faltam ${maxCapacity - totalInTeam}`}
                             </span>
                           )}
-                        </div>
-                        <div className="flex items-center gap-2.5">
-                          <span className="text-xs font-black text-slate-400 bg-white/5 px-2.5 py-1 rounded-md">{totalInTeam}/7</span>
+                          <span className="text-xs font-black text-slate-400 bg-white/5 px-2 py-1 rounded-md w-11 text-center">{totalInTeam}/{maxCapacity}</span>
                           <i className={clsx(
-                            "fa-solid text-slate-500 text-xs transition-transform duration-200",
+                            "fa-solid text-slate-500 text-xs transition-transform duration-200 w-3 text-center",
                             isCollapsed ? "fa-chevron-right" : "fa-chevron-down"
                           )}></i>
                         </div>
@@ -880,9 +1006,9 @@ const Matches: React.FC = () => {
                           {/* Quadro de composição informativa */}
                           <div className="grid grid-cols-4 gap-1 text-center bg-white/5 py-1.5 rounded-lg text-[9px] font-bold text-slate-400">
                             <div>GOL: {goleiro ? 1 : 0}/1</div>
-                            <div>DEF: {defensores.length}/2</div>
-                            <div>MEI: {meias.length}/2</div>
-                            <div>ATA: {atacantes.length}/2</div>
+                            <div>{defShort}: {defensores.length}/{defSlots}</div>
+                            <div>{meiShort}: {meias.length}/{meiSlots}</div>
+                            <div>{ataShort}: {atacantes.length}/{ataSlots}</div>
                           </div>
 
                           {/* Lista de Jogadores organizados por setor */}
@@ -899,8 +1025,8 @@ const Matches: React.FC = () => {
                                   )}
                                 >
                                   <span>{goleiro.name}</span>
-                                  <span className={clsx("text-[10px] font-bold uppercase", posColors[goleiro.position?.toLowerCase() || 'goleiro'])}>
-                                    {goleiro.position}
+                                  <span className={clsx("text-[10px] font-bold uppercase", posColors[(goleiro.position || 'goleiro').toLowerCase().trim()] || 'text-amber-400')}>
+                                    {getPositionLabel(goleiro.position)}
                                   </span>
                                 </div>
                               ) : (
@@ -908,9 +1034,9 @@ const Matches: React.FC = () => {
                               )}
                             </div>
 
-                            {/* Defesa */}
+                            {/* Defesa / Fixo (Zaga) */}
                             <div>
-                              <div className="text-[9px] font-black text-red-400 uppercase tracking-wider mb-1">Defesa</div>
+                              <div className="text-[9px] font-black text-red-400 uppercase tracking-wider mb-1">{defLabel}</div>
                               <div className="space-y-1">
                                 {defensores.map(p => (
                                   <div 
@@ -922,20 +1048,20 @@ const Matches: React.FC = () => {
                                     )}
                                   >
                                     <span>{p.name}</span>
-                                    <span className={clsx("text-[10px] font-bold uppercase", posColors[p.position?.toLowerCase() || 'zagueiro'])}>
-                                      {p.position}
+                                    <span className={clsx("text-[10px] font-bold uppercase", posColors[(p.position || 'zagueiro').toLowerCase().trim()] || 'text-red-500')}>
+                                      {getPositionLabel(p.position)}
                                     </span>
                                   </div>
                                 ))}
-                                {defensores.length < 2 && Array.from({ length: 2 - defensores.length }).map((_, i) => (
+                                {defensores.length < defSlots && Array.from({ length: defSlots - defensores.length }).map((_, i) => (
                                   <div key={i} className="p-2 text-xs text-slate-600 border border-dashed border-white/5 rounded-xl text-center">Vago</div>
                                 ))}
                               </div>
                             </div>
 
-                            {/* Meias */}
+                            {/* Meias / Alas */}
                             <div>
-                              <div className="text-[9px] font-black text-purple-400 uppercase tracking-wider mb-1">Meio</div>
+                              <div className="text-[9px] font-black text-purple-400 uppercase tracking-wider mb-1">{meiLabel}</div>
                               <div className="space-y-1">
                                 {meias.map(p => (
                                   <div 
@@ -947,20 +1073,20 @@ const Matches: React.FC = () => {
                                     )}
                                   >
                                     <span>{p.name}</span>
-                                    <span className={clsx("text-[10px] font-bold uppercase", posColors[p.position?.toLowerCase() || 'meia'])}>
-                                      {p.position}
+                                    <span className={clsx("text-[10px] font-bold uppercase", posColors[(p.position || 'meia').toLowerCase().trim()] || 'text-fuchsia-400')}>
+                                      {getPositionLabel(p.position)}
                                     </span>
                                   </div>
                                 ))}
-                                {meias.length < 2 && Array.from({ length: 2 - meias.length }).map((_, i) => (
+                                {meias.length < meiSlots && Array.from({ length: meiSlots - meias.length }).map((_, i) => (
                                   <div key={i} className="p-2 text-xs text-slate-600 border border-dashed border-white/5 rounded-xl text-center">Vago</div>
                                 ))}
                               </div>
                             </div>
 
-                            {/* Atacantes */}
+                            {/* Atacantes / Pivô */}
                             <div>
-                              <div className="text-[9px] font-black text-blue-400 uppercase tracking-wider mb-1">Ataque</div>
+                              <div className="text-[9px] font-black text-blue-400 uppercase tracking-wider mb-1">{ataLabel}</div>
                               <div className="space-y-1">
                                 {atacantes.map(p => (
                                   <div 
@@ -972,12 +1098,12 @@ const Matches: React.FC = () => {
                                     )}
                                   >
                                     <span>{p.name}</span>
-                                    <span className={clsx("text-[10px] font-bold uppercase", posColors[p.position?.toLowerCase() || 'atacante'])}>
-                                      {p.position}
+                                    <span className={clsx("text-[10px] font-bold uppercase", posColors[(p.position || 'atacante').toLowerCase().trim()] || 'text-blue-500')}>
+                                      {getPositionLabel(p.position)}
                                     </span>
                                   </div>
                                 ))}
-                                {atacantes.length < 2 && Array.from({ length: 2 - atacantes.length }).map((_, i) => (
+                                {atacantes.length < ataSlots && Array.from({ length: ataSlots - atacantes.length }).map((_, i) => (
                                   <div key={i} className="p-2 text-xs text-slate-600 border border-dashed border-white/5 rounded-xl text-center">Vago</div>
                                 ))}
                               </div>

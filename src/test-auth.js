@@ -63,7 +63,7 @@ async function runTests() {
   console.log("Profile OK.");
 
   console.log("6. Testando Login...");
-  const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
+  const { data: _signInData, error: signInError } = await supabase.auth.signInWithPassword({
     email: email1,
     password: pass,
   });

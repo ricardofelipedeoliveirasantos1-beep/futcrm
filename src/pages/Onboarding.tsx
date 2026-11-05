@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, Navigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../store/AuthContext';
@@ -11,13 +11,49 @@ const Onboarding: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const { signOut } = useAuth();
+  const { user, signOut } = useAuth();
   const { organizations, loading: orgLoading, refreshOrganizations } = useOrganization();
   const navigate = useNavigate();
 
-  // Se o usuário já possui organização, redireciona para o dashboard diretamente
+  // Redireciona novo cadastro para o AuthCallback para centralizar a criação da organização
+  useEffect(() => {
+    if (orgLoading) return;
+    
+    // Se o usuário já possui alguma organização cadastrada, redireciona ao dashboard
+    if (organizations.length > 0) {
+      navigate('/dashboard', { replace: true });
+      return;
+    }
+
+    const metadata = user?.user_metadata;
+    const orgName = metadata?.organization_name;
+    const plan = metadata?.selected_plan;
+
+    // Se possui metadados de novo cadastro, redireciona para o AuthCallback
+    if (orgName && orgName.trim() !== '' && (plan === 'basico' || plan === 'premium')) {
+      console.log('[ONBOARDING REDIRECT] Novo cadastro detectado. Redirecionando para /auth/callback para processar.');
+      navigate('/auth/callback', { replace: true });
+    }
+  }, [user, orgLoading, organizations, navigate]);
+
+  // Se já possui organização cadastrada, redireciona direto
   if (!orgLoading && organizations.length > 0) {
     return <Navigate to="/dashboard" replace />;
+  }
+
+  // Tela de loading específica para o fluxo de auto-onboarding em background
+  const hasAutoOnboardData = user?.user_metadata?.organization_name && 
+    (user?.user_metadata?.selected_plan === 'basico' || user?.user_metadata?.selected_plan === 'premium');
+    
+  if (orgLoading || (loading && hasAutoOnboardData)) {
+    return (
+      <div className="min-h-screen bg-[#050508] flex items-center justify-center text-white">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <RefreshCw className="w-8 h-8 animate-spin text-primary" />
+          <div className="text-xs font-semibold text-slate-400">Configurando seu time...</div>
+        </div>
+      </div>
+    );
   }
 
   const handleNextStep = (e: React.FormEvent) => {
@@ -42,35 +78,24 @@ const Onboarding: React.FC = () => {
     setError(null);
 
     try {
-      // 1. Criar organização via RPC oficial
+      // 1. Criar organização via RPC com o plano escolhido
       const { data: orgId, error: rpcError } = await supabase.rpc('create_organization', {
         org_name: teamName.trim(),
+        org_plan: selectedPlan,
       });
 
       if (rpcError) throw rpcError;
       if (!orgId) throw new Error('Não foi possível obter o ID da nova organização.');
 
-      // 2. Se o usuário escolheu o Plano Básico, atualizamos o plan_type para 'basico'
-      // (a RPC cria 'premium' por padrão durante o trial)
-      if (selectedPlan === 'basico') {
-        try {
-          await supabase.from('organizations').update({ plan_type: 'basico' }).eq('id', orgId);
-          await supabase.from('subscriptions').update({ plan_type: 'basico' }).eq('organization_id', orgId);
-        } catch (planUpdateErr) {
-          console.warn('Aviso: Não foi possível atualizar plan_type imediatamente:', planUpdateErr);
-        }
-      }
-
-      // 3. Atualizar o contexto de organização e garantir que a nova organização seja ativada
+      // 2. Atualizar o contexto de organização e garantir que a nova organização seja ativada
       const updatedMemberships = await refreshOrganizations(orgId);
 
       if (updatedMemberships.length === 0) {
-        // Fallback: aguardar 500ms e tentar novamente caso o banco tenha delay de replicação
         await new Promise((resolve) => setTimeout(resolve, 500));
         await refreshOrganizations(orgId);
       }
 
-      // 4. Redirecionar para o dashboard com o contexto pronto
+      // 3. Redirecionar para o dashboard com o contexto pronto
       navigate('/dashboard', { replace: true });
     } catch (err: any) {
       console.error('Erro ao criar organização:', err);

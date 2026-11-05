@@ -1,36 +1,26 @@
 import type { AppState } from '../types';
 
-const STORAGE_KEY = 'crmfut_local_state_v12';
+const STORAGE_KEY = 'crmfut_local_state_v13';
 
 export const defaultInitialState: AppState = {
   isLoggedIn: false,
   tenantId: null,
   saasPlan: 'basico',
   role: 'ADM',
-  currentFormat: 'Fut5',
+  currentFormat: 'Fut7',
   currentTeamCount: 2,
   selectedPlayerIds: [],
   formedTeams: [],
   currentActiveMatchStats: null,
-  customTeamNames: ['Brasil', 'Portugal', 'Japão', 'Uruguai'],
+  customTeamNames: ['Time 1', 'Time 2', 'Time 3', 'Time 4'],
   teamColors: ['#ff0055', '#00f0ff', '#ff9900', '#00ff88'],
   teamCollapsedState: {},
   modalCategory: 'mensalista',
   selectedMonth: 'Agosto',
   monthlyPaymentsByMonth: { 'Agosto': {} },
   expensesList: [],
-  announcements: [
-    { id: '1', title: 'Pagamento de Mensalidades Atrasado', content: 'Favor realizar a quitação até o dia 15.', type: 'GRAVE' },
-    { id: '2', title: 'Novo Horário do Racha', content: 'A pelada começará pontualmente às 20:30.', type: 'IMPORTANTE' }
-  ],
-  players: [
-    { id: '1', name: 'André Silva', nickname: 'Lima', position: 'atacante', category: 'mensalista', value: 60, matches: 0, goals: 0, assists: 0, yellowCards: 0, blueCards: 0, redCards: 0 },
-    { id: '2', name: 'Jonathan Calleri', nickname: 'J.', position: 'atacante', category: 'diarista', value: 20, matches: 0, goals: 0, assists: 0, yellowCards: 0, blueCards: 0, redCards: 0 },
-    { id: '3', name: 'Diego Costa', nickname: 'Trator', position: 'meia', category: 'mensalista', value: 60, matches: 0, goals: 0, assists: 0, yellowCards: 0, blueCards: 0, redCards: 0 },
-    { id: '4', name: 'Filipe Luís', nickname: 'Tático', position: 'zagueiro', category: 'mensalista', value: 60, matches: 0, goals: 0, assists: 0, yellowCards: 0, blueCards: 0, redCards: 0 },
-    { id: '5', name: 'Gabriel Barbosa', nickname: 'Gabigol', position: 'zagueiro', category: 'diarista', value: 20, matches: 0, goals: 0, assists: 0, yellowCards: 0, blueCards: 0, redCards: 0 },
-    { id: '6', name: 'Pedro Geromel', nickname: 'Mestre', position: 'goleiro', category: 'diarista', value: 20, matches: 0, goals: 0, assists: 0, yellowCards: 0, blueCards: 0, redCards: 0 }
-  ],
+  announcements: [],
+  players: [],
   history: [],
   defaultMensalistaVal: 60,
   defaultDiaristaVal: 20,

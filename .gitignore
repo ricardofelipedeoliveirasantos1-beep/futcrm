@@ -27,3 +27,4 @@ dist-ssr
 scratch/
 *_recovered.tsx
 supabase/.temp/
+Microsoft/

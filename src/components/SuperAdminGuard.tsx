@@ -3,6 +3,16 @@ import { Navigate, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../store/AuthContext';
 import { supabase } from '../lib/supabase';
 
+const isDevEnvironment = () => {
+  return (
+    import.meta.env.DEV ||
+    (typeof window !== 'undefined' &&
+      (window.location.hostname === 'localhost' ||
+        window.location.hostname === '127.0.0.1' ||
+        window.location.hostname.endsWith('.localhost')))
+  );
+};
+
 const isSupabaseConfigured = () => {
   const url = import.meta.env.VITE_SUPABASE_URL || '';
   const key = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
@@ -10,7 +20,7 @@ const isSupabaseConfigured = () => {
 };
 
 const SuperAdminGuard: React.FC = () => {
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, isDemoAuth } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   
@@ -21,10 +31,19 @@ const SuperAdminGuard: React.FC = () => {
     let isMounted = true;
 
     async function checkAdmin() {
+      // 1. Suporte imediato ao Modo de Testes / Super Admin Demo
+      if (isDevEnvironment() && (isDemoAuth || user?.id === 'demo-super-admin-id')) {
+        if (isMounted) {
+          setIsAdmin(true);
+          setCheckLoading(false);
+        }
+        return;
+      }
+
       if (!isSupabaseConfigured()) {
         if (isMounted) {
           setCheckLoading(false);
-          setIsAdmin(true);
+          setIsAdmin(false);
         }
         return;
       }
@@ -38,22 +57,30 @@ const SuperAdminGuard: React.FC = () => {
       }
 
       try {
-        const { data, error } = await supabase.rpc('is_platform_admin');
-        
-        if (error) {
-          console.warn("RPC is_platform_admin não disponível. Acessando em modo demo.");
+        const { data: rpcData, error: rpcError } = await supabase.rpc('is_platform_admin');
+
+        console.log('[ADMIN RPC DEBUG][SuperAdminGuard]', {
+          data: rpcData,
+          error: rpcError?.message ?? null,
+          code: rpcError?.code ?? null,
+          hint: rpcError?.hint ?? null,
+          details: rpcError?.details ?? null
+        });
+
+        if (rpcError) {
+          console.error("Erro ao verificar admin na rota protegida:", rpcError);
           if (isMounted) {
-            setIsAdmin(true);
+            setIsAdmin(false);
           }
         } else {
           if (isMounted) {
-            setIsAdmin(data === true);
+            setIsAdmin(rpcData === true);
           }
         }
       } catch (err) {
-        console.warn("Erro na verificação de admin. Acessando em modo demo.");
+        console.error("Exceção na verificação de admin na rota protegida:", err);
         if (isMounted) {
-          setIsAdmin(true);
+          setIsAdmin(false);
         }
       } finally {
         if (isMounted) {
@@ -69,7 +96,7 @@ const SuperAdminGuard: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [user, authLoading]);
+  }, [user, authLoading, isDemoAuth]);
 
   if (authLoading || checkLoading) {
     return (
@@ -79,7 +106,7 @@ const SuperAdminGuard: React.FC = () => {
     );
   }
 
-  if (!user && isSupabaseConfigured()) {
+  if (!user && (isSupabaseConfigured() || isDemoAuth)) {
     return <Navigate to="/login" state={{ from: location.pathname }} replace />;
   }
 

@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { useAppContext } from '../store/AppContext';
 import { useOrganization } from '../store/OrganizationContext';
 import { matchService } from '../services/matchService';
+import type { MatchFormat } from '../types';
 import { 
   Trophy, 
   Crown, 
@@ -12,9 +13,11 @@ import {
   ShieldAlert, 
   Target, 
   Zap, 
-  Calendar
+  Calendar,
+  Lock
 } from 'lucide-react';
 import clsx from 'clsx';
+import PremiumFeatureModal from '../components/PremiumFeatureModal';
 
 const DEFAULT_PLAYER_PHOTO = 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120&auto=format&fit=crop&q=80';
 
@@ -49,17 +52,19 @@ const CATEGORIES: { id: RankingCategory; label: string; icon: any; shortLabel: s
 
 const Ranking: React.FC = () => {
   const { state, updateState } = useAppContext();
-  const { currentOrganization } = useOrganization();
+  const { currentOrganization, effectivePremiumAccess } = useOrganization();
   const organizationId = currentOrganization?.id;
+  const activeFormat: MatchFormat = (currentOrganization?.game_format as MatchFormat) || 'Fut7';
 
   const [activeCategory, setActiveCategory] = useState<RankingCategory>('geral');
   const [isExpanded, setIsExpanded] = useState(false);
+  const [isPremiumModalOpen, setIsPremiumModalOpen] = useState(false);
 
-  // Sincronizar histórico atualizado do Supabase ao abrir o Ranking
+  // Sincronizar histórico atualizado do Supabase ao abrir o Ranking ou mudar modalidade
   useEffect(() => {
     if (!organizationId) return;
-    matchService.getMatchHistoryFromSupabase(organizationId).then(dbMatches => {
-      if (dbMatches && dbMatches.length > 0) {
+    matchService.getMatchHistoryFromSupabase(organizationId, activeFormat).then(dbMatches => {
+      if (dbMatches) {
         const recalculatedPlayers = matchService.recalculatePlayerTotalsFromHistory(state.players, dbMatches);
         updateState({
           history: dbMatches,
@@ -67,7 +72,7 @@ const Ranking: React.FC = () => {
         });
       }
     });
-  }, [organizationId]);
+  }, [organizationId, activeFormat]);
 
   // Calcular todas as estatísticas consolidadas por jogador a partir do histórico de partidas
   const computedPlayerStats = useMemo<PlayerRankingStats[]>(() => {
@@ -259,6 +264,9 @@ const Ranking: React.FC = () => {
             <span>Atualizado em tempo real</span>
           </p>
         </div>
+        <span className="px-3 py-1 rounded-xl bg-neon-cyan/10 border border-neon-cyan/40 text-neon-cyan font-black text-xs uppercase tracking-wider shadow-[0_0_8px_rgba(0,240,255,0.15)] flex items-center gap-1.5">
+          ⚽ {activeFormat.toUpperCase()}
+        </span>
       </div>
 
       {/* 2. BARRA DE SELEÇÃO DAS 6 CATEGORIAS DE RANKING */}
@@ -271,9 +279,16 @@ const Ranking: React.FC = () => {
             <button
               key={cat.id}
               type="button"
-              onClick={() => setActiveCategory(cat.id)}
+              onClick={() => {
+                if (!effectivePremiumAccess && cat.id !== 'geral') {
+                  setIsPremiumModalOpen(true);
+                  return;
+                }
+                setActiveCategory(cat.id as RankingCategory);
+                setIsExpanded(false);
+              }}
               className={clsx(
-                "px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-2 transition-all cursor-pointer border shadow-sm flex-shrink-0",
+                "px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-2 transition-all cursor-pointer border shadow-sm flex-shrink-0 relative overflow-hidden",
                 isActive
                   ? "bg-cyan-500/15 text-cyan-400 border-cyan-500/50 shadow-[0_0_12px_rgba(6,182,212,0.25)]"
                   : "bg-dark-900/90 text-slate-400 border-white/10 hover:border-white/20 hover:text-white"
@@ -281,6 +296,11 @@ const Ranking: React.FC = () => {
             >
               <Icon className={clsx("w-3.5 h-3.5", isActive ? "text-cyan-400" : "text-slate-400")} />
               <span>{cat.label}</span>
+              {!effectivePremiumAccess && cat.id !== 'geral' && (
+                <div className="absolute inset-0 bg-black/60 flex items-center justify-center backdrop-blur-[1px]">
+                  <Lock className="w-4 h-4 text-white drop-shadow-md" />
+                </div>
+              )}
             </button>
           );
         })}
@@ -410,7 +430,7 @@ const Ranking: React.FC = () => {
                 <div className="flex justify-between items-center text-[10px] font-black text-slate-500 uppercase tracking-wider px-3 pb-1 border-b border-white/5">
                   <div className="flex items-center gap-2">
                     <span className="w-5 text-center">#</span>
-                    <span>Jogador</span>
+                    <span>NOME</span>
                   </div>
 
                   {/* Colunas específicas */}
@@ -423,7 +443,6 @@ const Ranking: React.FC = () => {
                         <span className="w-6 sm:w-7 text-center">CP</span>
                         <span className="w-6 sm:w-7 text-center">VC</span>
                         <span className="w-6 sm:w-7 text-center">RB</span>
-                        <span className="w-8 sm:w-9 text-center text-cyan-400">PT</span>
                       </>
                     )}
 
@@ -478,26 +497,28 @@ const Ranking: React.FC = () => {
                     className="p-2.5 sm:p-3 rounded-xl bg-dark-900/90 border border-white/5 hover:border-white/10 flex justify-between items-center text-xs transition"
                   >
                     {/* Identidade do Jogador (# + Foto + Nome) */}
-                    <div className="flex items-center gap-2.5 min-w-0 pr-2">
-                      <span className="text-slate-400 font-bold text-xs w-5 text-center flex-shrink-0">
+                    <div className="flex items-start gap-2 min-w-[70px] sm:min-w-[90px] pr-2">
+                      <span className="text-slate-400 font-bold text-[11px] w-5 text-center flex-shrink-0 mt-2">
                         {idx + 4}º
                       </span>
-                      <div className="w-8 h-8 rounded-full border border-white/10 overflow-hidden flex-shrink-0 bg-dark-950">
-                        <img 
-                          src={p.photo || DEFAULT_PLAYER_PHOTO} 
-                          alt={p.name} 
-                          className="w-full h-full object-cover" 
-                        />
+                      <div className="flex flex-col items-center gap-1">
+                        <div className="w-8 h-8 rounded-full border border-white/10 overflow-hidden flex-shrink-0 bg-dark-950">
+                          <img 
+                            src={p.photo || DEFAULT_PLAYER_PHOTO} 
+                            alt={p.name} 
+                            className="w-full h-full object-cover" 
+                          />
+                        </div>
+                        <span className="font-bold text-white text-[10px] sm:text-xs text-center leading-tight truncate max-w-[55px] sm:max-w-[70px]">
+                          {formatFirstName(p.name)}
+                        </span>
                       </div>
-                      <span className="font-bold text-white truncate">
-                        {p.name}
-                      </span>
                     </div>
 
                     {/* Dados das Colunas */}
                     <div className="flex items-center gap-2 sm:gap-3 text-right flex-shrink-0">
                       
-                      {/* RANKING GERAL: JG | GO | AS | CP | VC | RB | PT (INALTERADO) */}
+                      {/* RANKING GERAL: JG | GO | AS | CP | VC | RB */}
                       {activeCategory === 'geral' && (
                         <>
                           <span className="w-6 sm:w-7 text-center text-slate-400 font-semibold">{p.matches}</span>
@@ -506,7 +527,6 @@ const Ranking: React.FC = () => {
                           <span className="w-6 sm:w-7 text-center text-yellow-400 font-black">{p.champion}</span>
                           <span className="w-6 sm:w-7 text-center text-slate-300 font-semibold">{p.vice}</span>
                           <span className="w-6 sm:w-7 text-center text-red-400 font-semibold">{p.ralabosta}</span>
-                          <span className="w-8 sm:w-9 text-center text-cyan-400 font-black text-xs">{p.points}</span>
                         </>
                       )}
 
@@ -563,6 +583,10 @@ const Ranking: React.FC = () => {
 
       </div>
 
+      <PremiumFeatureModal 
+        isOpen={isPremiumModalOpen} 
+        onClose={() => setIsPremiumModalOpen(false)} 
+      />
     </div>
   );
 };
