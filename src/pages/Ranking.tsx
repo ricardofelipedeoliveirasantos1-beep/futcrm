@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAppContext } from '../store/AppContext';
 import { useOrganization } from '../store/OrganizationContext';
@@ -77,19 +77,22 @@ const Ranking: React.FC = () => {
   const [isExpanded, setIsExpanded] = useState(false);
   const [isPremiumModalOpen, setIsPremiumModalOpen] = useState(false);
 
+  const statePlayersRef = useRef(state.players);
+  statePlayersRef.current = state.players;
+
   // Sincronizar histórico atualizado do Supabase ao abrir o Ranking ou mudar modalidade
   useEffect(() => {
     if (!organizationId) return;
     matchService.getMatchHistoryFromSupabase(organizationId, activeFormat).then(dbMatches => {
       if (dbMatches) {
-        const recalculatedPlayers = matchService.recalculatePlayerTotalsFromHistory(state.players, dbMatches);
+        const recalculatedPlayers = matchService.recalculatePlayerTotalsFromHistory(statePlayersRef.current, dbMatches);
         updateState({
           history: dbMatches,
           players: recalculatedPlayers
         });
       }
     });
-  }, [organizationId, activeFormat]);
+  }, [organizationId, activeFormat, updateState]);
 
   // Calcular todas as estatísticas consolidadas por jogador a partir do histórico de partidas
   const computedPlayerStats = useMemo<PlayerRankingStats[]>(() => {

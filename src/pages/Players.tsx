@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import type { Player, MatchFormat, PlayerCategory, LegacyPlayer } from '../types';
 import PlayerCard from '../components/players/PlayerCard';
 import PlayerModal from '../components/players/PlayerModal';
@@ -35,6 +35,14 @@ const Players: React.FC = () => {
 
   const canEdit = role ? ['proprietario', 'administrador', 'assistente'].includes(role) : false;
 
+  const defaultMensalistaRef = useRef(state?.defaultMensalistaVal || 50);
+  const defaultDiaristaRef = useRef(state?.defaultDiaristaVal || 20);
+  const statePlayersRef = useRef<LegacyPlayer[]>(state?.players || []);
+
+  defaultMensalistaRef.current = state?.defaultMensalistaVal || 50;
+  defaultDiaristaRef.current = state?.defaultDiaristaVal || 20;
+  statePlayersRef.current = state?.players || [];
+
   const fetchPlayers = useCallback(async () => {
     if (!organizationId) return;
     try {
@@ -44,8 +52,9 @@ const Players: React.FC = () => {
       setPlayers(data);
 
       // Sincronizar automaticamente com o AppContext para Controle de Mensalidades e Dashboard
-      const defaultMensalista = state?.defaultMensalistaVal || 50;
-      const defaultDiarista = state?.defaultDiaristaVal || 20;
+      const defaultMensalista = defaultMensalistaRef.current;
+      const defaultDiarista = defaultDiaristaRef.current;
+      const currentLegacy = statePlayersRef.current;
 
       const legacyList: LegacyPlayer[] = data.map(p => {
         const isGk = isGoalkeeper(p.position);
@@ -54,7 +63,7 @@ const Players: React.FC = () => {
         const legacyCat: PlayerCategory = isMen ? 'mensalista' : 'diarista';
         const standardVal = isMen ? defaultMensalista : defaultDiarista;
         const val = isGk ? 0 : ((p.daily_value && p.daily_value > 0) ? p.daily_value : standardVal);
-        const existing = (state?.players || []).find(x => x.id === p.id);
+        const existing = currentLegacy.find(x => x.id === p.id);
 
         return {
           id: p.id,
@@ -76,11 +85,12 @@ const Players: React.FC = () => {
 
       updateState({ players: legacyList });
     } catch (err: any) {
+      console.error('Erro ao carregar jogadores:', err);
       setError(err.message || 'Erro ao carregar jogadores.');
     } finally {
       setLoading(false);
     }
-  }, [organizationId, activeFormat, state?.defaultMensalistaVal, state?.defaultDiaristaVal, updateState]);
+  }, [organizationId, activeFormat, updateState]);
 
   useEffect(() => {
     fetchPlayers();

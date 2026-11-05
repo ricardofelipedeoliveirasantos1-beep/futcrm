@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import type { AppState } from '../types';
 import { localStorageService } from '../services/localStorageService';
@@ -18,12 +18,24 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     localStorageService.saveState(state);
   }, [state]);
 
-  const updateState = (updates: Partial<AppState>) => {
-    setState((prev) => ({ ...prev, ...updates }));
-  };
+  const updateState = useCallback((updates: Partial<AppState>) => {
+    setState((prev) => {
+      let hasChange = false;
+      for (const key in updates) {
+        if (updates[key as keyof AppState] !== prev[key as keyof AppState]) {
+          hasChange = true;
+          break;
+        }
+      }
+      if (!hasChange) return prev;
+      return { ...prev, ...updates };
+    });
+  }, []);
+
+  const value = useMemo(() => ({ state, setState, updateState }), [state, updateState]);
 
   return (
-    <AppContext.Provider value={{ state, setState, updateState }}>
+    <AppContext.Provider value={value}>
       {children}
     </AppContext.Provider>
   );

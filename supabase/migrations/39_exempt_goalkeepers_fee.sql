@@ -15,3 +15,4 @@ WHERE LOWER(TRIM(position)) = 'goleiro';
 -- 2. Comentário explicativo de integridade
 -- Goleiros permanecem com cadastro ativo para jogos, montagem de times, sorteio
 -- e estatísticas esportivas, possuindo isenção financeira automática permanente (OFF / ISENTO).
+

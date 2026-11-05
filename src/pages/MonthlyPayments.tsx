@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useAppContext } from '../store/AppContext';
 import { useOrganization } from '../store/OrganizationContext';
 import { playerService } from '../services/playerService';
@@ -38,13 +38,17 @@ const MonthlyPayments: React.FC = () => {
     setIsMonthYearDropdownOpen(false);
   };
 
+  const hasFetchedPlayersRef = useRef(false);
+
   // Sync players from playerService if state.players is empty
   useEffect(() => {
     if (!organizationId) return;
+    if (hasFetchedPlayersRef.current) return;
     if (!state.players || state.players.length === 0) {
+      hasFetchedPlayersRef.current = true;
       playerService.getPlayers(organizationId, activeFormat).then(data => {
-        const defaultMensalista = state.defaultMensalistaVal || 50;
-        const defaultDiarista = state.defaultDiaristaVal || 20;
+        const defaultMensalista = state?.defaultMensalistaVal || 50;
+        const defaultDiarista = state?.defaultDiaristaVal || 20;
 
         const legacyList: LegacyPlayer[] = data.map(p => {
           const isGk = isGoalkeeper(p.position);
@@ -76,7 +80,7 @@ const MonthlyPayments: React.FC = () => {
         console.error('Erro ao sincronizar jogadores no Controle de Mensalidades:', err);
       });
     }
-  }, [organizationId, activeFormat, state.players, state.defaultMensalistaVal, state.defaultDiaristaVal, updateState]);
+  }, [organizationId, activeFormat, updateState]);
 
   // Filter ONLY mensalistas who are NOT goalkeepers (goleiros possuem isenção automática permanente)
   const mensalistas = useMemo(() => {

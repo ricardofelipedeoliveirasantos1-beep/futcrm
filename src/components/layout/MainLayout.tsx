@@ -54,21 +54,16 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
     const currentId = currentOrganization?.id || null;
     const format = activeFormat;
 
-    // Sincroniza state.currentFormat com a organização
-    if (state.currentFormat !== format) {
-      updateState({ currentFormat: format });
-    }
+    const orgOrFormatChanged = currentId !== prevOrgRef.current.id || format !== prevOrgRef.current.format;
 
-    if (currentId && (currentId !== prevOrgRef.current.id || format !== prevOrgRef.current.format)) {
-      console.log(`[MainLayout] Organization (${currentId}) or Format (${format}) changed, fetching fresh state...`);
-      
-      const fetchGlobalState = async () => {
-        try {
-          const [dbPlayers, dbMatches] = await Promise.all([
-            playerService.getPlayers(currentId, format),
-            matchService.getMatchHistoryFromSupabase(currentId, format)
-          ]);
-          
+    if (orgOrFormatChanged) {
+      prevOrgRef.current = { id: currentId, format };
+
+      if (currentId) {
+        Promise.all([
+          playerService.getPlayers(currentId, format),
+          matchService.getMatchHistoryFromSupabase(currentId, format)
+        ]).then(([dbPlayers, dbMatches]) => {
           const validPlayers = dbPlayers || [];
           const validMatches = dbMatches || [];
           
@@ -93,7 +88,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
             currentActiveMatchStats: null,
             currentFormat: format,
           });
-        } catch (err) {
+        }).catch(err => {
           console.error('[MainLayout] Error fetching global state:', err);
           updateState({
             players: [],
@@ -101,23 +96,21 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
             expensesList: [],
             announcements: [],
             currentActiveMatchStats: null,
+            currentFormat: format,
           });
-        }
-      };
-      
-      fetchGlobalState();
-    } else if (!currentId && prevOrgRef.current.id !== null) {
-      // Logged out or no org selected
-      updateState({
-        players: [],
-        history: [],
-        expensesList: [],
-        announcements: [],
-        currentActiveMatchStats: null,
-      });
+        });
+      } else {
+        updateState({
+          players: [],
+          history: [],
+          expensesList: [],
+          announcements: [],
+          currentActiveMatchStats: null,
+          currentFormat: format,
+        });
+      }
     }
-    prevOrgRef.current = { id: currentId, format };
-  }, [currentOrganization?.id, activeFormat, state.currentFormat, updateState]);
+  }, [currentOrganization?.id, activeFormat, updateState]);
 
   const handleLogout = async () => {
     await signOut();
@@ -253,9 +246,10 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
 
       <div className="flex flex-1 overflow-hidden relative">
         {/* SIDEBAR */}
-        <div
+        <aside
+          aria-label="Menu Lateral"
           className={clsx(
-            'absolute md:relative z-50 h-full w-64 bg-dark-950/95 backdrop-blur-md border-r border-white/5 p-3 flex flex-col gap-1 overflow-y-auto transition-transform duration-300',
+            'fixed md:static inset-y-0 left-0 z-50 h-full w-64 bg-dark-950/95 backdrop-blur-xl border-r border-white/5 p-3 flex flex-col gap-1 overflow-y-auto transition-transform duration-300 ease-out will-change-transform shadow-2xl md:shadow-none',
             isSidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
           )}
         >
@@ -324,14 +318,14 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
               </React.Fragment>
             );
           })}
-        </div>
+        </aside>
 
         {/* OVERLAY MOBILE */}
         {isSidebarOpen && (
           <div
-            className="fixed inset-0 bg-black/60 z-40 md:hidden"
+            className="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 md:hidden transition-opacity duration-300 animate-fadeIn"
             onClick={() => setIsSidebarOpen(false)}
-          ></div>
+          />
         )}
 
         {/* MAIN CONTENT */}

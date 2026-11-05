@@ -87,11 +87,15 @@ const Matches: React.FC = () => {
 
   // Sincroniza automaticamente a modalidade ativa das configurações
   useEffect(() => {
+    const updates: Partial<typeof state> = {};
     if (state.currentFormat !== activeFormat) {
-      updateState({ currentFormat: activeFormat });
+      updates.currentFormat = activeFormat;
     }
     if (activeFormat === 'Fut11' && state.currentTeamCount > 2) {
-      updateState({ currentTeamCount: 2 });
+      updates.currentTeamCount = 2;
+    }
+    if (Object.keys(updates).length > 0) {
+      updateState(updates);
     }
   }, [activeFormat, state.currentFormat, state.currentTeamCount, updateState]);
 

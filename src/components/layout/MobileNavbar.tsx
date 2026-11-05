@@ -54,15 +54,14 @@ const MobileNavbar: React.FC<MobileNavbarProps> = ({ onOpenPremiumModal }) => {
               onClick={handleNavClick}
               className={() => 
                 clsx(
-                  "relative flex flex-col items-center justify-end w-full pb-1 gap-1 transition-all duration-200",
-                  isLocked ? "cursor-pointer" : "cursor-pointer"
+                  "relative flex flex-col items-center justify-end w-full pb-1 gap-1 transition-transform duration-150 transform-gpu active:scale-95 cursor-pointer select-none",
                 )
               }
             >
               {/* Circle Icon Container */}
               <div 
                 className={clsx(
-                  "flex items-center justify-center rounded-full bg-dark-900 transition-all duration-300 relative",
+                  "flex items-center justify-center rounded-full bg-dark-900 transition-all duration-200 transform-gpu relative",
                   // Sizes
                   isCenter ? "w-11 h-11" : "w-[38px] h-[38px]",
                   // Active state
