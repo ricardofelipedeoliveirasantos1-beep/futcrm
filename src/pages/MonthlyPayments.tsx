@@ -24,8 +24,9 @@ const MonthlyPayments: React.FC = () => {
   const [isMonthYearDropdownOpen, setIsMonthYearDropdownOpen] = useState(false);
 
   // Parse current month and year
-  const parts = (state.selectedMonth || 'Agosto 2026').split(' ');
-  const currentMonth = parts[0] || 'Agosto';
+  const rawMonth = state.selectedMonth || 'Outubro 2026';
+  const parts = rawMonth.split(' ');
+  const currentMonth = parts[0] || 'Outubro';
   const currentYear = parts[1] || '2026';
 
   const handleSelectMonth = (m: string) => {
@@ -80,23 +81,50 @@ const MonthlyPayments: React.FC = () => {
         console.error('Erro ao sincronizar jogadores no Controle de Mensalidades:', err);
       });
     }
-  }, [organizationId, activeFormat, updateState]);
+  }, [organizationId, activeFormat, updateState, state.players, state?.defaultMensalistaVal, state?.defaultDiaristaVal]);
 
-  // Filter ONLY mensalistas who are NOT goalkeepers (goleiros possuem isenção automática permanente)
-  const mensalistas = useMemo(() => {
-    return (state.players || [])
-      .filter(p => (p.category || '').toLowerCase().trim() === 'mensalista' && !isGoalkeeper(p.position))
+  const allPlayers = state.players || [];
+  const totalPlayersCount = allPlayers.length;
+
+  // 1. Todos os mensalistas cadastrados
+  const allMensalistas = useMemo(() => {
+    return allPlayers.filter(p => (p.category || '').toLowerCase().trim() === 'mensalista');
+  }, [allPlayers]);
+  const totalMensalistasCadastrados = allMensalistas.length;
+
+  // 2. Goleiros com isenção automática (OFF / ISENTO)
+  const exemptGoalkeepers = useMemo(() => {
+    return allMensalistas
+      .filter(p => isGoalkeeper(p.position))
       .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' }));
-  }, [state.players]);
+  }, [allMensalistas]);
+  const exemptGoalkeepersCount = exemptGoalkeepers.length;
 
-  const monthMap = state.monthlyPaymentsByMonth[state.selectedMonth] || {};
+  // 3. Mensalistas cobrados (jogadores de linha)
+  const mensalistasCobrados = useMemo(() => {
+    return allMensalistas
+      .filter(p => !isGoalkeeper(p.position))
+      .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' }));
+  }, [allMensalistas]);
+  const mensalistasCobradosCount = mensalistasCobrados.length;
+
+  // 4. Diaristas cadastrados
+  const diaristas = useMemo(() => {
+    return allPlayers.filter(p => (p.category || '').toLowerCase().trim() === 'diarista');
+  }, [allPlayers]);
+  const diaristasCount = diaristas.length;
+
+  const selectedKey = state.selectedMonth || 'Outubro 2026';
+  const monthMap = (state.monthlyPaymentsByMonth && state.monthlyPaymentsByMonth[selectedKey]) 
+    || (state.monthlyPaymentsByMonth && state.monthlyPaymentsByMonth[currentMonth]) 
+    || {};
 
   let totalPaid = 0;
   let countPaid = 0;
   let totalPend = 0;
   let countPend = 0;
 
-  mensalistas.forEach(p => {
+  mensalistasCobrados.forEach(p => {
     const payment = monthMap[p.id];
     let isPaid = false;
     let paymentVal = p.value || state.defaultMensalistaVal || 50;
@@ -120,7 +148,7 @@ const MonthlyPayments: React.FC = () => {
   });
 
   const togglePayment = (playerId: string) => {
-    const p = mensalistas.find(x => x.id === playerId);
+    const p = mensalistasCobrados.find(x => x.id === playerId);
     const playerFee = p?.value || state.defaultMensalistaVal || 50;
     const currentPayment = monthMap[playerId];
     
@@ -138,7 +166,7 @@ const MonthlyPayments: React.FC = () => {
     updateState({
       monthlyPaymentsByMonth: {
         ...state.monthlyPaymentsByMonth,
-        [state.selectedMonth]: {
+        [selectedKey]: {
           ...monthMap,
           [playerId]: nextPayment
         }
@@ -220,7 +248,45 @@ const MonthlyPayments: React.FC = () => {
         )}
       </div>
 
-      {/* Indicadores */}
+      {/* Barra de Consistência e Auditoria da Base */}
+      <div className="bg-[#0B101A] border border-white/10 rounded-2xl p-3.5 shadow-lg relative overflow-hidden">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-2.5 pb-2 border-b border-white/5">
+          <div className="flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-neon-cyan shadow-[0_0_8px_rgba(0,217,255,0.8)]"></span>
+            <span className="text-[11px] font-black uppercase tracking-wider text-white">
+              Consistência da Base Financeira ({currentMonth})
+            </span>
+          </div>
+          <span className="text-[10px] text-slate-400 font-bold">
+            Total de Atletas: <strong className="text-white">{totalPlayersCount}</strong> ({totalMensalistasCadastrados} Mensalistas • {diaristasCount} Diaristas)
+          </span>
+        </div>
+
+        <div className="grid grid-cols-3 gap-2">
+          {/* Mensalistas Cadastrados */}
+          <div className="bg-white/5 rounded-xl p-2.5 border border-white/5 text-center">
+            <span className="text-[9px] font-black uppercase text-slate-400 block tracking-wider">Cadastrados</span>
+            <p className="text-lg font-black text-white mt-0.5">{totalMensalistasCadastrados}</p>
+            <span className="text-[9px] text-slate-500 font-medium">Total de Mensalistas</span>
+          </div>
+
+          {/* Goleiros Isentos */}
+          <div className="bg-amber-500/10 rounded-xl p-2.5 border border-amber-500/30 text-center shadow-[0_0_12px_rgba(245,158,11,0.08)]">
+            <span className="text-[9px] font-black uppercase text-amber-400 block tracking-wider">Goleiros Isentos</span>
+            <p className="text-lg font-black text-amber-400 mt-0.5">{exemptGoalkeepersCount}</p>
+            <span className="text-[9px] text-amber-400/80 font-bold uppercase">OFF / ISENTO</span>
+          </div>
+
+          {/* Mensalistas Cobrados */}
+          <div className="bg-neon-cyan/10 rounded-xl p-2.5 border border-neon-cyan/30 text-center shadow-[0_0_12px_rgba(0,217,255,0.08)]">
+            <span className="text-[9px] font-black uppercase text-neon-cyan block tracking-wider">Cobrados</span>
+            <p className="text-lg font-black text-neon-cyan mt-0.5">{mensalistasCobradosCount}</p>
+            <span className="text-[9px] text-slate-400 font-medium">Jogadores de Linha</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Indicadores Financeiros do Mês */}
       <div className="grid grid-cols-2 gap-3">
         <div className="neon-card p-3.5 rounded-2xl border border-neon-green/40 bg-neon-green/5 shadow-[0_0_15px_rgba(0,230,118,0.1)]">
           <span className="text-[10px] font-black text-neon-green uppercase block tracking-wider">RECEBIDO ({currentMonth})</span>
@@ -235,8 +301,8 @@ const MonthlyPayments: React.FC = () => {
         </div>
       </div>
 
-      {/* Lista de Mensalistas */}
-      {mensalistas.length === 0 ? (
+      {/* Lista de Mensalistas Cobrados */}
+      {mensalistasCobrados.length === 0 ? (
         <div className="bg-dark-950 border border-white/10 rounded-2xl p-8 text-center mt-4">
           <div className="w-12 h-12 rounded-full bg-white/5 mx-auto flex items-center justify-center mb-3">
             <i className="fa-solid fa-users-slash text-slate-400 text-lg"></i>
@@ -248,7 +314,16 @@ const MonthlyPayments: React.FC = () => {
         </div>
       ) : (
         <div className="space-y-2.5">
-          {mensalistas.map(p => {
+          <div className="flex items-center justify-between px-1">
+            <span className="text-xs font-bold text-slate-300 uppercase tracking-wider">
+              Jogadores Elegíveis para Cobrança ({mensalistasCobradosCount})
+            </span>
+            <span className="text-[10px] text-slate-400">
+              Valor padrão: {formatBRL(state.defaultMensalistaVal || 50)}/mês
+            </span>
+          </div>
+
+          {mensalistasCobrados.map(p => {
             const payment = monthMap[p.id];
             let isPaid = false;
             let displayVal = p.value || state.defaultMensalistaVal || 50;
@@ -303,6 +378,53 @@ const MonthlyPayments: React.FC = () => {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Seção Informativa: Goleiros com Isenção Automática */}
+      {exemptGoalkeepers.length > 0 && (
+        <div className="mt-6 pt-5 border-t border-white/10 space-y-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-xs font-black text-white uppercase tracking-wider flex items-center gap-2">
+                <i className="fa-solid fa-shield-halved text-amber-400 text-sm"></i>
+                Goleiros Cadastrados — Isenção Automática ({exemptGoalkeepersCount})
+              </h3>
+              <p className="text-[10px] text-slate-400 mt-0.5">
+                Goleiros possuem isenção permanente de mensalidade por posição oficial e não geram pendência financeira.
+              </p>
+            </div>
+            <span className="px-2 py-0.5 rounded-full bg-amber-400/10 border border-amber-400/30 text-amber-400 text-[9px] font-black uppercase tracking-wider shrink-0">
+              OFF / ISENTO
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            {exemptGoalkeepers.map(gk => (
+              <div 
+                key={gk.id} 
+                className="flex items-center justify-between bg-dark-950 p-2.5 rounded-xl border border-amber-500/20 shadow-sm"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <img 
+                    src={gk.photo || DEFAULT_PLAYER_PHOTO} 
+                    alt={gk.name} 
+                    className="w-8 h-8 rounded-full object-cover border border-amber-400/30 shrink-0" 
+                  />
+                  <div className="min-w-0">
+                    <span className="font-bold text-white text-xs block truncate">{gk.name}</span>
+                    <span className="text-[9px] text-amber-400 font-bold uppercase block">Goleiro</span>
+                  </div>
+                </div>
+                <div className="text-right shrink-0">
+                  <span className="text-[9px] text-slate-500 line-through block font-bold">R$ 50,00</span>
+                  <span className="text-[10px] font-black text-amber-400 bg-amber-400/10 px-1.5 py-0.5 rounded border border-amber-400/30">
+                    R$ 0,00
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       )}
     </div>

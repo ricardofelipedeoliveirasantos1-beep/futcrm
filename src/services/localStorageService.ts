@@ -1,6 +1,6 @@
 import type { AppState } from '../types';
 
-const STORAGE_KEY = 'crmfut_local_state_v13';
+const STORAGE_KEY = 'crmfut_local_state_v14';
 
 export const defaultInitialState: AppState = {
   isLoggedIn: false,
@@ -16,8 +16,8 @@ export const defaultInitialState: AppState = {
   teamColors: ['#ff0055', '#00f0ff', '#ff9900', '#00ff88'],
   teamCollapsedState: {},
   modalCategory: 'mensalista',
-  selectedMonth: 'Agosto',
-  monthlyPaymentsByMonth: { 'Agosto': {} },
+  selectedMonth: 'Outubro 2026',
+  monthlyPaymentsByMonth: { 'Outubro 2026': {} },
   expensesList: [],
   announcements: [],
   players: [],
@@ -38,6 +38,16 @@ export const localStorageService = {
         }
         if (!parsed.defaultDiaristaVal) {
           parsed.defaultDiaristaVal = 20;
+        }
+        if (!parsed.selectedMonth || parsed.selectedMonth === 'Agosto') {
+          parsed.selectedMonth = 'Outubro 2026';
+        }
+        // Se houver jogadores demo antigos salvos em cache local com contagem desatualizada, redefinir para sincronizar
+        if (parsed.players && Array.isArray(parsed.players) && parsed.players.some((p: any) => p.id?.startsWith('dev-'))) {
+          const mensCount = parsed.players.filter((p: any) => (p.category || '').toLowerCase().trim() === 'mensalista').length;
+          if (mensCount !== 22) {
+            parsed.players = [];
+          }
         }
         return parsed;
       }

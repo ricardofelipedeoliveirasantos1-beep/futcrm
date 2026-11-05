@@ -43,8 +43,8 @@ const Dashboard: React.FC = () => {
   const players = state?.players || [];
   const announcements = state?.announcements || [];
 
-  const mensalistasCount = players.filter(p => p && p.category === 'mensalista').length;
-  const diaristasCount = players.filter(p => p && p.category === 'diarista').length;
+  const mensalistasCount = players.filter(p => p && (p.category || '').toLowerCase().trim() === 'mensalista').length;
+  const diaristasCount = players.filter(p => p && (p.category || '').toLowerCase().trim() === 'diarista').length;
   const totalMatches = state?.history?.length || 0;
   const totalGoals = players.reduce((sum, p) => sum + (p.goals || 0), 0);
   const totalAssists = players.reduce((sum, p) => sum + (p.assists || 0), 0);

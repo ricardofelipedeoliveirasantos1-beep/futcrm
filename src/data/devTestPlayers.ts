@@ -29,12 +29,12 @@ export const DEV_TEST_PLAYERS: Player[] = [
   { id: 'dev-player-18', organization_id: 'demo-org-id', name: 'Samuel', position: 'Meia', category: 'diarista', daily_value: 20.00, photo_url: null, game_format: 'Fut7', created_at: new Date().toISOString() },
   
   // Atacantes (6)
-  { id: 'dev-player-19', organization_id: 'demo-org-id', name: 'Thiago', position: 'Atacante', category: 'diarista', daily_value: 20.00, photo_url: null, game_format: 'Fut7', created_at: new Date().toISOString() },
-  { id: 'dev-player-20', organization_id: 'demo-org-id', name: 'Vinícius', position: 'Atacante', category: 'diarista', daily_value: 20.00, photo_url: null, game_format: 'Fut7', created_at: new Date().toISOString() },
-  { id: 'dev-player-21', organization_id: 'demo-org-id', name: 'Wesley', position: 'Atacante', category: 'diarista', daily_value: 20.00, photo_url: null, game_format: 'Fut7', created_at: new Date().toISOString() },
-  { id: 'dev-player-22', organization_id: 'demo-org-id', name: 'Anderson', position: 'Atacante', category: 'diarista', daily_value: 20.00, photo_url: null, game_format: 'Fut7', created_at: new Date().toISOString() },
-  { id: 'dev-player-23', organization_id: 'demo-org-id', name: 'Diego', position: 'Atacante', category: 'diarista', daily_value: 20.00, photo_url: null, game_format: 'Fut7', created_at: new Date().toISOString() },
-  { id: 'dev-player-24', organization_id: 'demo-org-id', name: 'Leandro', position: 'Atacante', category: 'diarista', daily_value: 20.00, photo_url: null, game_format: 'Fut7', created_at: new Date().toISOString() },
+  { id: 'dev-player-19', organization_id: 'demo-org-id', name: 'Thiago', position: 'Atacante', category: 'mensalista', daily_value: 50, photo_url: null, game_format: 'Fut7', created_at: new Date().toISOString() },
+  { id: 'dev-player-20', organization_id: 'demo-org-id', name: 'Vinícius', position: 'Atacante', category: 'mensalista', daily_value: 50, photo_url: null, game_format: 'Fut7', created_at: new Date().toISOString() },
+  { id: 'dev-player-21', organization_id: 'demo-org-id', name: 'Wesley', position: 'Atacante', category: 'mensalista', daily_value: 50, photo_url: null, game_format: 'Fut7', created_at: new Date().toISOString() },
+  { id: 'dev-player-22', organization_id: 'demo-org-id', name: 'Anderson', position: 'Atacante', category: 'mensalista', daily_value: 50, photo_url: null, game_format: 'Fut7', created_at: new Date().toISOString() },
+  { id: 'dev-player-23', organization_id: 'demo-org-id', name: 'Diego', position: 'Atacante', category: 'mensalista', daily_value: 50, photo_url: null, game_format: 'Fut7', created_at: new Date().toISOString() },
+  { id: 'dev-player-24', organization_id: 'demo-org-id', name: 'Leandro', position: 'Atacante', category: 'mensalista', daily_value: 50, photo_url: null, game_format: 'Fut7', created_at: new Date().toISOString() },
 
   // ==========================================
   // FUT5 — 4 POSIÇÕES OFICIAIS (Goleiro, Fixo (Zaga), Ala, Pivô)
