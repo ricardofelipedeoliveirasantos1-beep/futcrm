@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { useAppContext } from '../../store/AppContext';
 import { Wallet, Coins, Receipt, CalendarCheck, TrendingUp, AlertTriangle, BarChart3 } from 'lucide-react';
 import clsx from 'clsx';
+import { isGoalkeeper } from '../../utils/positionColors';
 
 export const GeneralFinanceCard: React.FC = () => {
   const { state } = useAppContext();
@@ -56,7 +57,7 @@ export const GeneralFinanceCard: React.FC = () => {
     const totalExpenses = expensesList.reduce((acc, e) => acc + (e.value || 0), 0);
 
     // 3. Recebido no mês de referência e Pendências
-    const mensalistas = players.filter(p => (p.category || '').toLowerCase().trim() === 'mensalista');
+    const mensalistas = players.filter(p => (p.category || '').toLowerCase().trim() === 'mensalista' && !isGoalkeeper(p.position));
     let mensalistasPaidMonth = 0;
     let pendingMonth = 0;
 

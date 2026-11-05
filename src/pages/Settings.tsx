@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useAppContext } from '../store/AppContext';
 import { useOrganization } from '../store/OrganizationContext';
 import { playerService } from '../services/playerService';
+import { isGoalkeeper } from '../utils/positionColors';
 import type { MatchFormat } from '../types';
 import { Check, Info, AlertTriangle, Save } from 'lucide-react';
 import clsx from 'clsx';
@@ -93,8 +94,11 @@ const Settings: React.FC = () => {
         return;
       }
 
-      // 2. Atualizar estado dos jogadores com os novos valores padrão
+      // 2. Atualizar estado dos jogadores com os novos valores padrão (preservando isenção dos goleiros)
       const updatedPlayers = (state.players || []).map(p => {
+        if (isGoalkeeper(p.position)) {
+          return { ...p, value: 0 };
+        }
         const cat = (p.category || '').toLowerCase().trim();
         if (cat === 'mensalista') {
           return { ...p, value: defaultMensalistaVal };

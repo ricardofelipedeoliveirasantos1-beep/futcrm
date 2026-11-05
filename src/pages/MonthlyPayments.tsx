@@ -5,6 +5,7 @@ import { playerService } from '../services/playerService';
 import type { PlayerCategory, LegacyPlayer, MatchFormat } from '../types';
 import clsx from 'clsx';
 import { getPositionBadgeStyle } from '../components/players/PlayerCard';
+import { isGoalkeeper } from '../utils/positionColors';
 
 const DEFAULT_PLAYER_PHOTO = 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120&auto=format&fit=crop&q=80';
 
@@ -46,10 +47,11 @@ const MonthlyPayments: React.FC = () => {
         const defaultDiarista = state.defaultDiaristaVal || 20;
 
         const legacyList: LegacyPlayer[] = data.map(p => {
+          const isGk = isGoalkeeper(p.position);
           const cat = (p.category || 'mensalista').toLowerCase().trim() as PlayerCategory;
           const isMen = cat === 'mensalista';
           const standardVal = isMen ? defaultMensalista : defaultDiarista;
-          const val = (p.daily_value && p.daily_value > 0) ? p.daily_value : standardVal;
+          const val = isGk ? 0 : ((p.daily_value && p.daily_value > 0) ? p.daily_value : standardVal);
 
           return {
             id: p.id,
@@ -76,10 +78,10 @@ const MonthlyPayments: React.FC = () => {
     }
   }, [organizationId, activeFormat, state.players, state.defaultMensalistaVal, state.defaultDiaristaVal, updateState]);
 
-  // Filter ONLY mensalistas, sorted alphabetically
+  // Filter ONLY mensalistas who are NOT goalkeepers (goleiros possuem isenção automática permanente)
   const mensalistas = useMemo(() => {
     return (state.players || [])
-      .filter(p => (p.category || '').toLowerCase().trim() === 'mensalista')
+      .filter(p => (p.category || '').toLowerCase().trim() === 'mensalista' && !isGoalkeeper(p.position))
       .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' }));
   }, [state.players]);
 
@@ -235,9 +237,9 @@ const MonthlyPayments: React.FC = () => {
           <div className="w-12 h-12 rounded-full bg-white/5 mx-auto flex items-center justify-center mb-3">
             <i className="fa-solid fa-users-slash text-slate-400 text-lg"></i>
           </div>
-          <p className="text-white font-bold text-sm">Nenhum mensalista cadastrado</p>
+          <p className="text-white font-bold text-sm">Nenhum mensalista elegível para cobrança</p>
           <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
-            Cadastre jogadores como mensalistas no menu <span className="text-neon-cyan font-bold">Jogadores</span>. Eles aparecerão automaticamente aqui.
+            Cadastre jogadores de linha como mensalistas no menu <span className="text-neon-cyan font-bold">Jogadores</span>. Goleiros possuem isenção automática permanente (<span className="text-amber-400 font-bold">OFF / ISENTO</span>).
           </p>
         </div>
       ) : (

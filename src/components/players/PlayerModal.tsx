@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useAppContext } from '../../store/AppContext';
 import type { Player, PlayerCategory, PlayerPosition, MatchFormat } from '../../types';
 import clsx from 'clsx';
-import { POSITION_COLORS, getPositionLabel, getAvailablePositionsForFormat } from '../../utils/positionColors';
+import { POSITION_COLORS, getPositionLabel, getAvailablePositionsForFormat, isGoalkeeper } from '../../utils/positionColors';
 
 export { getAvailablePositionsForFormat };
 
@@ -77,6 +77,7 @@ const PlayerModal: React.FC<PlayerModalProps> = ({
       }
 
       const rawCat = (playerToEdit.category || 'mensalista').toLowerCase().trim() as PlayerCategory;
+      const isGk = isGoalkeeper(rawPos);
       const isMen = rawCat === 'mensalista';
 
       setPosition(rawPos as PlayerPosition);
@@ -84,15 +85,16 @@ const PlayerModal: React.FC<PlayerModalProps> = ({
       setPhotoUrl(playerToEdit.photo_url || '');
       
       const defaultVal = isMen ? defaultMensalistaVal : defaultDiaristaVal;
-      const currentVal = playerToEdit.daily_value ? playerToEdit.daily_value : defaultVal;
+      const currentVal = isGk ? 0 : (playerToEdit.daily_value ? playerToEdit.daily_value : defaultVal);
       setValue(currentVal.toString().replace('.', ','));
       setBirthDate(playerToEdit.birth_date || '');
     } else {
+      const isGkDefault = isGoalkeeper(defaultPos);
       setName('');
-      setPosition(defaultPos);
+      setPosition(defaultPos as PlayerPosition);
       setCategory('mensalista');
       setPhotoUrl('');
-      setValue(defaultMensalistaVal.toString());
+      setValue(isGkDefault ? '0' : defaultMensalistaVal.toString());
       setBirthDate('');
     }
     setPhotoFile(null);
@@ -107,12 +109,33 @@ const PlayerModal: React.FC<PlayerModalProps> = ({
     };
   }, [previewUrl]);
 
+  const handleSelectPosition = (newPos: PlayerPosition) => {
+    const wasGk = isGoalkeeper(position);
+    const willBeGk = isGoalkeeper(newPos);
+    
+    setPosition(newPos);
+    setIsPositionOpen(false);
+
+    if (wasGk && !willBeGk) {
+      // Reintegrar ao controle financeiro correspondente e aplicar valor padrão
+      const standardVal = category === 'mensalista' ? defaultMensalistaVal : defaultDiaristaVal;
+      setValue(standardVal.toString().replace('.', ','));
+    } else if (!wasGk && willBeGk) {
+      // Passa a ser isento
+      setValue('0');
+    }
+  };
+
   const handleCategoryChange = (cat: PlayerCategory) => {
     setCategory(cat);
-    if (cat === 'mensalista') {
-      setValue(defaultMensalistaVal.toString());
+    if (!isGoalkeeper(position)) {
+      if (cat === 'mensalista') {
+        setValue(defaultMensalistaVal.toString());
+      } else {
+        setValue(defaultDiaristaVal.toString());
+      }
     } else {
-      setValue(defaultDiaristaVal.toString());
+      setValue('0');
     }
   };
 
@@ -150,7 +173,8 @@ const PlayerModal: React.FC<PlayerModalProps> = ({
       return;
     }
     
-    const parsedValue = parseFloat(value.replace(',', '.')) || 0;
+    const isGk = isGoalkeeper(position);
+    const parsedValue = isGk ? 0 : (parseFloat(value.replace(',', '.')) || 0);
 
     onSave({
       id: playerToEdit?.id,
@@ -301,10 +325,7 @@ const PlayerModal: React.FC<PlayerModalProps> = ({
                       <button
                         key={opt.id}
                         type="button"
-                        onClick={() => {
-                          setPosition(opt.id as PlayerPosition);
-                          setIsPositionOpen(false);
-                        }}
+                        onClick={() => handleSelectPosition(opt.id as PlayerPosition)}
                         className={clsx(
                           "py-2.5 px-2 text-xs font-bold rounded-xl border transition-all cursor-pointer text-center flex items-center justify-center",
                           POSITION_COLORS[opt.id]?.text || "text-slate-300",
@@ -323,28 +344,39 @@ const PlayerModal: React.FC<PlayerModalProps> = ({
 
             <div>
               <label className="text-[10px] text-slate-400 uppercase font-bold ml-1">
-                {category === 'mensalista' ? 'Mensalidade' : 'Diária'}
+                {isGoalkeeper(position) ? 'Situação Financeira' : (category === 'mensalista' ? 'Mensalidade' : 'Diária')}
               </label>
-              <div className="relative mt-1">
-                <span className={clsx(
-                  "absolute left-3 top-1/2 -translate-y-1/2 font-bold text-sm",
-                  category === 'mensalista' ? "text-neon-green" : "text-slate-400"
-                )}>
-                  R$
-                </span>
-                <input 
-                  type="text" 
-                  value={value} 
-                  onChange={handleValueChange} 
-                  placeholder="0,00" 
-                  className={clsx(
-                    "w-full border rounded-xl pl-9 pr-3 py-2 text-sm font-bold focus:outline-none focus:border-neon-cyan h-[38px] transition-colors bg-dark-950",
-                    category === 'mensalista' 
-                      ? "border-neon-green/30 text-neon-green" 
-                      : "border-white/10 text-slate-200"
-                  )}
-                />
-              </div>
+              {isGoalkeeper(position) ? (
+                <div className="mt-1 flex items-center justify-between px-3 border border-amber-400/40 bg-amber-400/10 rounded-xl h-[38px] animate-fadeIn">
+                  <span className="text-amber-400 font-black text-xs uppercase tracking-wider flex items-center gap-1.5">
+                    <i className="fa-solid fa-shield-halved text-xs"></i> OFF / ISENTO
+                  </span>
+                  <span className="text-[10px] font-bold text-amber-300/90 bg-amber-400/20 px-2 py-0.5 rounded">
+                    Goleiro
+                  </span>
+                </div>
+              ) : (
+                <div className="relative mt-1">
+                  <span className={clsx(
+                    "absolute left-3 top-1/2 -translate-y-1/2 font-bold text-sm",
+                    category === 'mensalista' ? "text-neon-green" : "text-slate-400"
+                  )}>
+                    R$
+                  </span>
+                  <input 
+                    type="text" 
+                    value={value} 
+                    onChange={handleValueChange} 
+                    placeholder="0,00" 
+                    className={clsx(
+                      "w-full border rounded-xl pl-9 pr-3 py-2 text-sm font-bold focus:outline-none focus:border-neon-cyan h-[38px] transition-colors bg-dark-950",
+                      category === 'mensalista' 
+                        ? "border-neon-green/30 text-neon-green" 
+                        : "border-white/10 text-slate-200"
+                    )}
+                  />
+                </div>
+              )}
             </div>
           </div>
 

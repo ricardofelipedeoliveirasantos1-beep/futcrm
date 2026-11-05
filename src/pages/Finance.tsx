@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useAppContext } from '../store/AppContext';
+import { isGoalkeeper } from '../utils/positionColors';
 
 const DESPESA_CATEGORIAS = [
   'Aluguel de campo',
@@ -39,7 +40,7 @@ const Finance: React.FC = () => {
     updateState({ selectedMonth: `${currentMonth} ${y}` });
   };
 
-  const mensalistas = (state.players || []).filter(p => (p.category || '').toLowerCase().trim() === 'mensalista');
+  const mensalistas = (state.players || []).filter(p => (p.category || '').toLowerCase().trim() === 'mensalista' && !isGoalkeeper(p.position));
   const monthMap = state.monthlyPaymentsByMonth[state.selectedMonth] || {};
 
   let mensalistasPaid = 0;

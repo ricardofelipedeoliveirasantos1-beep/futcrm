@@ -1,6 +1,7 @@
 import { supabase } from '../lib/supabase';
 import type { Player, MatchFormat } from '../types';
 import { DEV_TEST_PLAYERS } from '../data/devTestPlayers';
+import { isGoalkeeper } from '../utils/positionColors';
 
 // Estado local de jogadores para o modo de testes em memória
 let memoryDemoPlayers = [...DEV_TEST_PLAYERS];
@@ -198,6 +199,7 @@ export const playerService = {
   async updateDefaultValues(organizationId: string, mensalistaVal: number, diaristaVal: number): Promise<void> {
     if (organizationId === 'demo-org-id') {
       memoryDemoPlayers = memoryDemoPlayers.map(p => {
+        if (isGoalkeeper(p.position)) return { ...p, daily_value: 0 };
         const cat = (p.category || '').toLowerCase().trim();
         if (cat === 'mensalista') return { ...p, daily_value: mensalistaVal };
         if (cat === 'diarista') return { ...p, daily_value: diaristaVal };
@@ -211,13 +213,15 @@ export const playerService = {
         .from('players')
         .update({ daily_value: mensalistaVal })
         .eq('organization_id', organizationId)
-        .ilike('category', 'mensalista');
+        .ilike('category', 'mensalista')
+        .not('position', 'ilike', 'goleiro');
 
       await supabase
         .from('players')
         .update({ daily_value: diaristaVal })
         .eq('organization_id', organizationId)
-        .ilike('category', 'diarista');
+        .ilike('category', 'diarista')
+        .not('position', 'ilike', 'goleiro');
     } catch (err) {
       console.warn('Erro ao atualizar valores no Supabase:', err);
     }

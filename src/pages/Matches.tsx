@@ -4,7 +4,7 @@ import { useOrganization } from '../store/OrganizationContext';
 import { playerService } from '../services/playerService';
 import { matchService } from '../services/matchService';
 import type { MatchFormat, LegacyPlayer, Player, MatchStats } from '../types';
-import { getPositionLabel } from '../utils/positionColors';
+import { getPositionLabel, isGoalkeeper } from '../utils/positionColors';
 import clsx from 'clsx';
 import { useNavigate } from 'react-router-dom';
 
@@ -172,7 +172,7 @@ const Matches: React.FC = () => {
 
   const selectedRealPlayers = realPlayers.filter(p => state.selectedPlayerIds.includes(p.id));
   const defaultDiaristaFee = state.defaultDiaristaVal || 20;
-  const selectedDiaristas = selectedRealPlayers.filter(p => (p.category || '').toLowerCase().trim() === 'diarista');
+  const selectedDiaristas = selectedRealPlayers.filter(p => (p.category || '').toLowerCase().trim() === 'diarista' && !isGoalkeeper(p.position));
   const totalDiaristasValue = selectedDiaristas.reduce((acc, p) => acc + (p.daily_value || defaultDiaristaFee), 0);
 
   // Confirm Players Step
@@ -725,8 +725,9 @@ const Matches: React.FC = () => {
               ) : (
                 filteredPlayersByPosition.map(p => {
                   const isSelected = state.selectedPlayerIds.includes(p.id);
-                  const isDiarista = p.category?.toLowerCase() === 'diarista';
-                  const isMensalista = p.category?.toLowerCase() === 'mensalista';
+                  const isGoleiro = isGoalkeeper(p.position);
+                  const isDiarista = !isGoleiro && p.category?.toLowerCase() === 'diarista';
+                  const isMensalista = !isGoleiro && p.category?.toLowerCase() === 'mensalista';
                   const posColor = posColors[p.position?.toLowerCase() || 'goleiro'] || 'text-slate-400';
                   const isDevTest = p.id.startsWith('dev-player');
                   
@@ -749,15 +750,19 @@ const Matches: React.FC = () => {
                           <div className="flex items-center gap-1 mt-0.5 text-[11px]">
                             <span className={clsx("capitalize font-bold", posColor)}>{getPositionLabel(p.position)}</span>
                             <span className="text-slate-500 mx-1">•</span>
-                            <span className={isDiarista ? 'text-neon-orange font-bold uppercase' : isMensalista ? 'text-neon-green font-bold uppercase' : 'text-slate-400'}>
-                              {p.category || 'Desligado'}
+                            <span className={isGoleiro ? 'text-amber-400 font-bold uppercase' : isDiarista ? 'text-neon-orange font-bold uppercase' : isMensalista ? 'text-neon-green font-bold uppercase' : 'text-slate-400'}>
+                              {isGoleiro ? 'OFF / ISENTO' : (p.category || 'Desligado')}
                             </span>
                           </div>
-                          {isDiarista && (
+                          {isGoleiro ? (
+                            <span className="text-[11px] text-amber-400/90 font-black block mt-0.5 tracking-wider uppercase">
+                              ISENTO (GOLEIRO)
+                            </span>
+                          ) : isDiarista ? (
                             <span className="text-[12px] text-neon-green font-black block mt-1 tracking-wide">
                               R$ {((p.daily_value && p.daily_value > 0) ? p.daily_value : defaultDiaristaFee).toFixed(2).replace('.', ',')}
                             </span>
-                          )}
+                          ) : null}
                         </div>
                       </div>
                       <i className={clsx("fa-solid fa-check-circle text-lg", isSelected ? "text-neon-cyan drop-shadow-[0_0_8px_rgba(0,255,255,0.5)]" : "text-white/10")}></i>

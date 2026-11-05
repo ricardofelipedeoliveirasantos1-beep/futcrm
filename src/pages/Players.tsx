@@ -5,6 +5,7 @@ import PlayerModal from '../components/players/PlayerModal';
 import { useOrganization } from '../store/OrganizationContext';
 import { useAppContext } from '../store/AppContext';
 import { playerService } from '../services/playerService';
+import { isGoalkeeper } from '../utils/positionColors';
 
 const Players: React.FC = () => {
   const { currentOrganization, role } = useOrganization();
@@ -47,11 +48,12 @@ const Players: React.FC = () => {
       const defaultDiarista = state?.defaultDiaristaVal || 20;
 
       const legacyList: LegacyPlayer[] = data.map(p => {
+        const isGk = isGoalkeeper(p.position);
         const cat = (p.category || 'mensalista').toLowerCase().trim();
         const isMen = cat === 'mensalista';
         const legacyCat: PlayerCategory = isMen ? 'mensalista' : 'diarista';
         const standardVal = isMen ? defaultMensalista : defaultDiarista;
-        const val = (p.daily_value && p.daily_value > 0) ? p.daily_value : standardVal;
+        const val = isGk ? 0 : ((p.daily_value && p.daily_value > 0) ? p.daily_value : standardVal);
         const existing = (state?.players || []).find(x => x.id === p.id);
 
         return {
@@ -129,15 +131,16 @@ const Players: React.FC = () => {
         finalPhotoUrl = await playerService.uploadPhoto(photoFile, organizationId);
       }
 
-      const defaultVal = ((playerData.category || '').toLowerCase().trim() === 'diarista') 
+      const isGk = isGoalkeeper(playerData.position);
+      const defaultVal = isGk ? 0 : (((playerData.category || '').toLowerCase().trim() === 'diarista') 
         ? (state.defaultDiaristaVal || 20) 
-        : (state.defaultMensalistaVal || 50);
+        : (state.defaultMensalistaVal || 50));
 
       const finalPlayerData = {
         ...playerData,
-        daily_value: (playerData.daily_value !== undefined && playerData.daily_value > 0)
+        daily_value: isGk ? 0 : ((playerData.daily_value !== undefined && playerData.daily_value > 0)
           ? playerData.daily_value
-          : defaultVal,
+          : defaultVal),
         photo_url: finalPhotoUrl
       };
 
@@ -179,11 +182,12 @@ const Players: React.FC = () => {
   const handleToggleCategory = async (player: Player) => {
     if (!organizationId) return;
     try {
+      const isGk = isGoalkeeper(player.position);
       const isCurrentMen = (player.category || '').toLowerCase().trim() === 'mensalista';
       const newCategory: 'mensalista' | 'diarista' = isCurrentMen ? 'diarista' : 'mensalista';
-      const defaultValue = newCategory === 'mensalista'
+      const defaultValue = isGk ? 0 : (newCategory === 'mensalista'
         ? (state.defaultMensalistaVal || 50)
-        : (state.defaultDiaristaVal || 20);
+        : (state.defaultDiaristaVal || 20));
       
       // Update local state optimistically
       setPlayers(prev => prev.map(p => 

@@ -4,10 +4,10 @@ export const DEV_TEST_PLAYERS: Player[] = [
   // ==========================================
   // FUT7 — 4 POSIÇÕES OFICIAIS (Goleiro, Zagueiro, Meia, Atacante)
   // ==========================================
-  // Goleiros (3)
-  { id: 'dev-player-01', organization_id: 'demo-org-id', name: 'Bruno', position: 'Goleiro', category: 'mensalista', daily_value: 50, photo_url: null, game_format: 'Fut7', created_at: new Date().toISOString() },
-  { id: 'dev-player-02', organization_id: 'demo-org-id', name: 'Carlos', position: 'Goleiro', category: 'mensalista', daily_value: 50, photo_url: null, game_format: 'Fut7', created_at: new Date().toISOString() },
-  { id: 'dev-player-03', organization_id: 'demo-org-id', name: 'Daniel', position: 'Goleiro', category: 'mensalista', daily_value: 50, photo_url: null, game_format: 'Fut7', created_at: new Date().toISOString() },
+  // Goleiros (3) - ISENTOS (OFF)
+  { id: 'dev-player-01', organization_id: 'demo-org-id', name: 'Bruno', position: 'Goleiro', category: 'mensalista', daily_value: 0, photo_url: null, game_format: 'Fut7', created_at: new Date().toISOString() },
+  { id: 'dev-player-02', organization_id: 'demo-org-id', name: 'Carlos', position: 'Goleiro', category: 'mensalista', daily_value: 0, photo_url: null, game_format: 'Fut7', created_at: new Date().toISOString() },
+  { id: 'dev-player-03', organization_id: 'demo-org-id', name: 'Daniel', position: 'Goleiro', category: 'mensalista', daily_value: 0, photo_url: null, game_format: 'Fut7', created_at: new Date().toISOString() },
   
   // Zagueiros (7)
   { id: 'dev-player-04', organization_id: 'demo-org-id', name: 'Eduardo', position: 'Zagueiro', category: 'mensalista', daily_value: 50, photo_url: null, game_format: 'Fut7', created_at: new Date().toISOString() },
@@ -39,10 +39,10 @@ export const DEV_TEST_PLAYERS: Player[] = [
   // ==========================================
   // FUT5 — 4 POSIÇÕES OFICIAIS (Goleiro, Fixo (Zaga), Ala, Pivô)
   // ==========================================
-  // Goleiros (3)
-  { id: 'dev-f5-01', organization_id: 'demo-org-id', name: 'Tiago Gol', position: 'Goleiro', category: 'mensalista', daily_value: 50, photo_url: null, game_format: 'Fut5', created_at: new Date().toISOString() },
-  { id: 'dev-f5-02', organization_id: 'demo-org-id', name: 'Guilherme', position: 'Goleiro', category: 'mensalista', daily_value: 50, photo_url: null, game_format: 'Fut5', created_at: new Date().toISOString() },
-  { id: 'dev-f5-03', organization_id: 'demo-org-id', name: 'Murilo', position: 'Goleiro', category: 'mensalista', daily_value: 50, photo_url: null, game_format: 'Fut5', created_at: new Date().toISOString() },
+  // Goleiros (3) - ISENTOS (OFF)
+  { id: 'dev-f5-01', organization_id: 'demo-org-id', name: 'Tiago Gol', position: 'Goleiro', category: 'mensalista', daily_value: 0, photo_url: null, game_format: 'Fut5', created_at: new Date().toISOString() },
+  { id: 'dev-f5-02', organization_id: 'demo-org-id', name: 'Guilherme', position: 'Goleiro', category: 'mensalista', daily_value: 0, photo_url: null, game_format: 'Fut5', created_at: new Date().toISOString() },
+  { id: 'dev-f5-03', organization_id: 'demo-org-id', name: 'Murilo', position: 'Goleiro', category: 'mensalista', daily_value: 0, photo_url: null, game_format: 'Fut5', created_at: new Date().toISOString() },
   
   // Fixo (Zaga) (5)
   { id: 'dev-f5-04', organization_id: 'demo-org-id', name: 'Rodrigo Fixo', position: 'Fixo (Zaga)', category: 'mensalista', daily_value: 50, photo_url: null, game_format: 'Fut5', created_at: new Date().toISOString() },
@@ -70,9 +70,9 @@ export const DEV_TEST_PLAYERS: Player[] = [
   // ==========================================
   // FUT11 — 6 POSIÇÕES OFICIAIS (Goleiro, Zagueiro, Lateral, Volante, Meia, Atacante)
   // ==========================================
-  // Goleiros (2)
-  { id: 'dev-f11-01', organization_id: 'demo-org-id', name: 'Marcos', position: 'Goleiro', category: 'mensalista', daily_value: 50, photo_url: null, game_format: 'Fut11', created_at: new Date().toISOString() },
-  { id: 'dev-f11-02', organization_id: 'demo-org-id', name: 'Rogério', position: 'Goleiro', category: 'mensalista', daily_value: 50, photo_url: null, game_format: 'Fut11', created_at: new Date().toISOString() },
+  // Goleiros (2) - ISENTOS (OFF)
+  { id: 'dev-f11-01', organization_id: 'demo-org-id', name: 'Marcos', position: 'Goleiro', category: 'mensalista', daily_value: 0, photo_url: null, game_format: 'Fut11', created_at: new Date().toISOString() },
+  { id: 'dev-f11-02', organization_id: 'demo-org-id', name: 'Rogério', position: 'Goleiro', category: 'mensalista', daily_value: 0, photo_url: null, game_format: 'Fut11', created_at: new Date().toISOString() },
   
   // Zagueiros (4)
   { id: 'dev-f11-03', organization_id: 'demo-org-id', name: 'Lúcio', position: 'Zagueiro', category: 'mensalista', daily_value: 50, photo_url: null, game_format: 'Fut11', created_at: new Date().toISOString() },

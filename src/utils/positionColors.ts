@@ -13,6 +13,12 @@ export const POSITION_COLORS: Record<string, { text: string; selected: string; b
   'pivô': { text: 'text-pink-400', selected: 'bg-pink-400/10 border-pink-400/30', border: 'border-pink-400/30' }
 };
 
+export const isGoalkeeper = (pos?: string | null): boolean => {
+  if (!pos) return false;
+  const p = pos.toLowerCase().trim();
+  return p === 'goleiro' || p === 'gk' || p === 'gol' || p === 'goalkeeper';
+};
+
 export const getPositionLabel = (pos?: string | null): string => {
   if (!pos) return 'Sem posição';
   const p = pos.toLowerCase().trim();
