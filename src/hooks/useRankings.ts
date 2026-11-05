@@ -132,5 +132,28 @@ export function useRankings() {
     });
   }, [computedPlayerStats]);
 
-  return { computedPlayerStats, rankingGeral, rankingGols, rankingAssistencias };
+  const rankingCampeoes = useMemo(() => {
+    return [...computedPlayerStats].sort((a, b) => {
+      if (b.champion !== a.champion) return b.champion - a.champion;
+      if (b.points !== a.points) return b.points - a.points;
+      return b.matches - a.matches;
+    });
+  }, [computedPlayerStats]);
+
+  const rankingRalabosta = useMemo(() => {
+    return [...computedPlayerStats].sort((a, b) => {
+      if (b.ralabosta !== a.ralabosta) return b.ralabosta - a.ralabosta;
+      return b.matches - a.matches;
+    });
+  }, [computedPlayerStats]);
+
+  return {
+    computedPlayerStats,
+    rankingGeral,
+    rankingPontos: rankingGeral,
+    rankingGols,
+    rankingAssistencias,
+    rankingCampeoes,
+    rankingRalabosta
+  };
 }

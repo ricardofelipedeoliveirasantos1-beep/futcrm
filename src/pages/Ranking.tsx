@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAppContext } from '../store/AppContext';
 import { useOrganization } from '../store/OrganizationContext';
 import { matchService } from '../services/matchService';
@@ -21,7 +22,7 @@ import PremiumFeatureModal from '../components/PremiumFeatureModal';
 
 const DEFAULT_PLAYER_PHOTO = 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120&auto=format&fit=crop&q=80';
 
-type RankingCategory = 'geral' | 'pontos' | 'artilheiro' | 'assistente' | 'ralabosta' | 'cartoes';
+type RankingCategory = 'geral' | 'pontos' | 'artilheiro' | 'assistente' | 'campeao' | 'ralabosta' | 'cartoes';
 
 interface PlayerRankingStats {
   id: string;
@@ -46,6 +47,7 @@ const CATEGORIES: { id: RankingCategory; label: string; icon: any; shortLabel: s
   { id: 'pontos', label: 'Ranking Pontos', icon: Zap, shortLabel: 'Pontos' },
   { id: 'artilheiro', label: 'Artilheiro', icon: Flame, shortLabel: 'Gols' },
   { id: 'assistente', label: 'Assistente', icon: Target, shortLabel: 'Assists' },
+  { id: 'campeao', label: 'Mais Campeão', icon: Crown, shortLabel: 'Títulos' },
   { id: 'ralabosta', label: 'Ralabosta', icon: ShieldAlert, shortLabel: 'Ralabosta' },
   { id: 'cartoes', label: 'Mais Cartão', icon: Award, shortLabel: 'Cartões' },
 ];
@@ -56,7 +58,22 @@ const Ranking: React.FC = () => {
   const organizationId = currentOrganization?.id;
   const activeFormat: MatchFormat = (currentOrganization?.game_format as MatchFormat) || 'Fut7';
 
-  const [activeCategory, setActiveCategory] = useState<RankingCategory>('geral');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const catParam = searchParams.get('cat') as RankingCategory | null;
+
+  const [activeCategory, setActiveCategory] = useState<RankingCategory>(() => {
+    if (catParam && ['geral', 'pontos', 'artilheiro', 'assistente', 'campeao', 'ralabosta', 'cartoes'].includes(catParam)) {
+      return catParam;
+    }
+    return 'geral';
+  });
+
+  useEffect(() => {
+    if (catParam && ['geral', 'pontos', 'artilheiro', 'assistente', 'campeao', 'ralabosta', 'cartoes'].includes(catParam)) {
+      setActiveCategory(catParam);
+    }
+  }, [catParam]);
+
   const [isExpanded, setIsExpanded] = useState(false);
   const [isPremiumModalOpen, setIsPremiumModalOpen] = useState(false);
 
@@ -198,6 +215,13 @@ const Ranking: React.FC = () => {
           return a.matches - b.matches;
         });
 
+      case 'campeao':
+        return list.sort((a, b) => {
+          if (b.champion !== a.champion) return b.champion - a.champion;
+          if (b.points !== a.points) return b.points - a.points;
+          return b.matches - a.matches;
+        });
+
       case 'ralabosta':
         return list.sort((a, b) => {
           if (b.ralabosta !== a.ralabosta) return b.ralabosta - a.ralabosta;
@@ -233,6 +257,8 @@ const Ranking: React.FC = () => {
         return `${p.goals} ${p.goals === 1 ? 'gol' : 'gols'}`;
       case 'assistente':
         return `${p.assists} ${p.assists === 1 ? 'assist.' : 'assist.'}`;
+      case 'campeao':
+        return `${p.champion} ${p.champion === 1 ? 'título' : 'títulos'}`;
       case 'ralabosta':
         return `${p.ralabosta} ${p.ralabosta === 1 ? 'RB' : 'RB'}`;
       case 'cartoes':
@@ -285,6 +311,7 @@ const Ranking: React.FC = () => {
                   return;
                 }
                 setActiveCategory(cat.id as RankingCategory);
+                setSearchParams({ cat: cat.id });
                 setIsExpanded(false);
               }}
               className={clsx(
@@ -320,6 +347,7 @@ const Ranking: React.FC = () => {
               {activeCategory === 'pontos' && 'Pontuação Oficial'}
               {activeCategory === 'artilheiro' && 'Artilharia da Temporada'}
               {activeCategory === 'assistente' && 'Líderes em Assistências'}
+              {activeCategory === 'campeao' && 'Mais Vezes Campeão (Títulos)'}
               {activeCategory === 'ralabosta' && 'Troféu Ralabosta (Último Lugar)'}
               {activeCategory === 'cartoes' && 'Disciplina & Cartões'}
             </span>
@@ -470,6 +498,14 @@ const Ranking: React.FC = () => {
                       </>
                     )}
 
+                    {/* RANKING CAMPEÃO: JOGOS | TÍTULOS */}
+                    {activeCategory === 'campeao' && (
+                      <>
+                        <span className="w-14 sm:w-16 text-center">JOGOS</span>
+                        <span className="w-16 sm:w-20 text-center text-yellow-400">TÍTULOS</span>
+                      </>
+                    )}
+
                     {/* RANKING RALABOSTA: JOGOS | RALABOSTA */}
                     {activeCategory === 'ralabosta' && (
                       <>
@@ -551,6 +587,14 @@ const Ranking: React.FC = () => {
                         <>
                           <span className="w-14 sm:w-16 text-center text-slate-400 font-semibold">{p.matches}</span>
                           <span className="w-24 sm:w-28 text-center text-cyan-400 font-black text-xs sm:text-sm">{p.assists}</span>
+                        </>
+                      )}
+
+                      {/* RANKING CAMPEÃO: JOGOS | TÍTULOS (Apenas números) */}
+                      {activeCategory === 'campeao' && (
+                        <>
+                          <span className="w-14 sm:w-16 text-center text-slate-400 font-semibold">{p.matches}</span>
+                          <span className="w-16 sm:w-20 text-center text-yellow-400 font-black text-xs sm:text-sm">{p.champion}</span>
                         </>
                       )}
 

@@ -5,10 +5,31 @@ import type { MatchFormat } from '../types';
 import { useNavigate } from 'react-router-dom';
 import clsx from 'clsx';
 import { AlertTriangle, Bell, Shield, Users, CalendarDays, Target, Star, Award, Trophy, History, MapPin, Skull } from 'lucide-react';
-import { Top3RankingCard } from '../components/Top3RankingCard';
+import { PremiumRankingCard } from '../components/dashboard/PremiumRankingCard';
 import { useRankings } from '../hooks/useRankings';
 import { BirthdaysCard } from '../components/dashboard/BirthdaysCard';
 import { GeneralFinanceCard } from '../components/dashboard/GeneralFinanceCard';
+
+const SoccerBallIcon: React.FC<{ className?: string }> = ({ className }) => (
+  <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="12" cy="12" r="10" />
+    <polygon points="12 7 15.5 9.5 14 13.5 10 13.5 8.5 9.5" fill="currentColor" fillOpacity="0.25" />
+    <line x1="12" y1="2" x2="12" y2="7" />
+    <line x1="21.5" y1="8.5" x2="15.5" y2="9.5" />
+    <line x1="18" y1="19.5" x2="14" y2="13.5" />
+    <line x1="6" y1="19.5" x2="10" y2="13.5" />
+    <line x1="2.5" y1="8.5" x2="8.5" y2="9.5" />
+  </svg>
+);
+
+const CleatBootIcon: React.FC<{ className?: string }> = ({ className }) => (
+  <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M3 14 L7 14 L10 11 L15 11 L17 13 L21 13 C22 13 22.5 14 21.5 15 L19 17.5 C18 18.5 16.5 19 15 19 L4 19 C3 19 2 18 2 17 L2 15 C2 14.5 2.5 14 3 14 Z" fill="currentColor" fillOpacity="0.25" />
+    <circle cx="6" cy="21" r="1" fill="currentColor" />
+    <circle cx="11" cy="21" r="1" fill="currentColor" />
+    <circle cx="16" cy="21" r="1" fill="currentColor" />
+  </svg>
+);
 
 const Dashboard: React.FC = () => {
   const { state } = useAppContext();
@@ -17,7 +38,7 @@ const Dashboard: React.FC = () => {
 
   
   const navigate = useNavigate();
-  const { rankingGeral, rankingGols, rankingAssistencias } = useRankings();
+  const { rankingPontos, rankingGols, rankingAssistencias, rankingCampeoes, rankingRalabosta } = useRankings();
 
   const players = state?.players || [];
   const announcements = state?.announcements || [];
@@ -204,31 +225,63 @@ const Dashboard: React.FC = () => {
       {/* ANIVERSARIANTES DO MÊS */}
       <BirthdaysCard players={players as any} />
 
-      {/* TOP 3 RANKINGS */}
-      <div className="grid grid-cols-1 gap-5">
-        <Top3RankingCard
-          title="Top 3 Ranking Geral"
-          icon={<Trophy className="w-4 h-4" />}
-          theme="yellow"
-          players={rankingGeral.slice(0, 3)}
+      {/* RANKINGS PREMIUM (5 CARDS VERTICAIS INDEPENDENTES) */}
+      <div className="space-y-4">
+        {/* CARD 1 — LÍDERES EM PONTOS */}
+        <PremiumRankingCard
+          icon={<Trophy className="w-4 h-4 text-white drop-shadow-[0_0_6px_rgba(255,255,255,0.7)]" />}
+          title="LÍDERES EM PONTOS"
+          subtitle="(Ranking Geral)"
+          players={rankingPontos}
           unit="pts"
           valueKey="points"
+          onClick={() => navigate('/ranking?cat=pontos')}
         />
-        <Top3RankingCard
-          title="Top 3 Artilheiros"
-          icon={<Target className="w-4 h-4" />}
-          theme="orange"
-          players={rankingGols.slice(0, 3)}
+
+        {/* CARD 2 — ARTILHEIROS */}
+        <PremiumRankingCard
+          icon={<SoccerBallIcon className="w-4 h-4 text-cyan-300 drop-shadow-[0_0_8px_rgba(0,217,255,0.8)]" />}
+          title="ARTILHEIROS"
+          subtitle="(Gols Marcados)"
+          players={rankingGols}
           unit="gols"
           valueKey="goals"
+          onClick={() => navigate('/ranking?cat=artilheiro')}
         />
-        <Top3RankingCard
-          title="Top 3 Assistências"
-          icon={<Star className="w-4 h-4" />}
-          theme="purple"
-          players={rankingAssistencias.slice(0, 3)}
+
+        {/* CARD 3 — LÍDERES EM ASSISTÊNCIAS */}
+        <PremiumRankingCard
+          icon={<CleatBootIcon className="w-4 h-4 text-cyan-300 drop-shadow-[0_0_8px_rgba(0,217,255,0.8)]" />}
+          title="LÍDERES EM ASSISTÊNCIAS"
+          players={rankingAssistencias}
           unit="assist."
           valueKey="assists"
+          onClick={() => navigate('/ranking?cat=assistente')}
+        />
+
+        {/* CARD 4 — MAIS VEZES CAMPEÃO */}
+        <PremiumRankingCard
+          icon={<Trophy className="w-4 h-4 text-amber-400 drop-shadow-[0_0_8px_rgba(251,191,36,0.8)]" />}
+          title={
+            <span>
+              MAIS VEZES <span className="text-[#00E676] drop-shadow-[0_0_8px_rgba(0,230,118,0.5)]">CAMPEÃO</span>
+            </span>
+          }
+          players={rankingCampeoes}
+          unit="títulos"
+          valueKey="champion"
+          onClick={() => navigate('/ranking?cat=campeao')}
+        />
+
+        {/* CARD 5 — RALABOSTA */}
+        <PremiumRankingCard
+          icon={<span className="text-base select-none filter drop-shadow-[0_0_8px_rgba(255,64,129,0.8)]">💩</span>}
+          title={<span className="text-pink-100">RALABOSTA</span>}
+          subtitle="(Últimos Colocados)"
+          players={rankingRalabosta}
+          unit="vezes"
+          valueKey="ralabosta"
+          onClick={() => navigate('/ranking?cat=ralabosta')}
         />
       </div>
 
