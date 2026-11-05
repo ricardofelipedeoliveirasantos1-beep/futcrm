@@ -4,10 +4,11 @@ import { useOrganization } from '../store/OrganizationContext';
 import type { MatchFormat } from '../types';
 import { useNavigate } from 'react-router-dom';
 import clsx from 'clsx';
-import { Wallet, AlertTriangle, Bell, Shield, Users, CalendarDays, Target, Star, Award, Trophy, History, MapPin, Skull } from 'lucide-react';
+import { AlertTriangle, Bell, Shield, Users, CalendarDays, Target, Star, Award, Trophy, History, MapPin, Skull } from 'lucide-react';
 import { Top3RankingCard } from '../components/Top3RankingCard';
 import { useRankings } from '../hooks/useRankings';
 import { BirthdaysCard } from '../components/dashboard/BirthdaysCard';
+import { GeneralFinanceCard } from '../components/dashboard/GeneralFinanceCard';
 
 const Dashboard: React.FC = () => {
   const { state } = useAppContext();
@@ -18,27 +19,8 @@ const Dashboard: React.FC = () => {
   const navigate = useNavigate();
   const { rankingGeral, rankingGols, rankingAssistencias } = useRankings();
 
-  const formatBRL = (val: number) => `R$ ${val.toFixed(2).replace('.', ',')}`;
-
-  // Safe checks for state variables
-  const selectedMonth = state?.selectedMonth || 'Agosto';
-  const monthlyPayments = state?.monthlyPaymentsByMonth || {};
-  const currentMonthData = monthlyPayments[selectedMonth] || {};
   const players = state?.players || [];
-  const expensesList = state?.expensesList || [];
   const announcements = state?.announcements || [];
-
-  const paidMensalistasTotal = players
-    .filter((p) => p && p.category === 'mensalista' && currentMonthData[p.id])
-    .reduce((acc, p) => acc + (p.value || 0), 0);
-
-  const paidDiaristasTotal = 0;
-
-  const expensesTotal = expensesList
-    .filter((e) => e && e.paid)
-    .reduce((acc, e) => acc + (e.value || 0), 0);
-
-  const totalBalance = paidMensalistasTotal + paidDiaristasTotal - expensesTotal;
 
   const mensalistasCount = players.filter(p => p && p.category === 'mensalista').length;
   const diaristasCount = players.filter(p => p && p.category === 'diarista').length;
@@ -250,32 +232,8 @@ const Dashboard: React.FC = () => {
         />
       </div>
 
-      <div className="neon-card rounded-2xl p-4 space-y-3">
-        <div className="flex justify-between items-center border-b border-white/10 pb-2">
-          <h2 className="text-xs font-black text-white uppercase tracking-wider flex items-center gap-2">
-            <Wallet className="w-3.5 h-3.5 text-neon-cyan" /> Balanço do Mês ({selectedMonth})
-          </h2>
-        </div>
-
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
-          <div className="bg-dark-950 p-3 rounded-xl border border-white/5">
-            <span className="text-[9px] font-black text-neon-green uppercase block">Mensalistas Pagos</span>
-            <p className="text-base font-black text-white">{formatBRL(paidMensalistasTotal)}</p>
-          </div>
-          <div className="bg-dark-950 p-3 rounded-xl border border-white/5">
-            <span className="text-[9px] font-black text-neon-orange uppercase block">Diaristas Pagos</span>
-            <p className="text-base font-black text-white">{formatBRL(paidDiaristasTotal)}</p>
-          </div>
-          <div className="bg-dark-950 p-3 rounded-xl border border-white/5">
-            <span className="text-[9px] font-black text-neon-red uppercase block">Despesas Mês</span>
-            <p className="text-base font-black text-neon-red">{formatBRL(expensesTotal)}</p>
-          </div>
-          <div className="bg-dark-950 p-3 rounded-xl border border-white/5">
-            <span className="text-[9px] font-black text-neon-cyan uppercase block">Caixa Atual</span>
-            <p className="text-base font-black text-neon-cyan">{formatBRL(totalBalance)}</p>
-          </div>
-        </div>
-      </div>
+      {/* FINANCEIRO GERAL */}
+      <GeneralFinanceCard />
 
       {/* CARD DE AVISOS NO DASHBOARD */}
       <div className="neon-card p-4 rounded-2xl space-y-3">
