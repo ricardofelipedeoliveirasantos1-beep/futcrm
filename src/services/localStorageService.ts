@@ -22,7 +22,7 @@ export const defaultInitialState: AppState = {
   announcements: [],
   players: [],
   history: [],
-  defaultMensalistaVal: 60,
+  defaultMensalistaVal: 50,
   defaultDiaristaVal: 20,
 };
 
@@ -30,7 +30,17 @@ export const localStorageService = {
   loadState: (): AppState => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) return JSON.parse(saved);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        // Migração suave do valor padrão antigo de 60 para o oficial de 50
+        if (parsed.defaultMensalistaVal === 60 || !parsed.defaultMensalistaVal) {
+          parsed.defaultMensalistaVal = 50;
+        }
+        if (!parsed.defaultDiaristaVal) {
+          parsed.defaultDiaristaVal = 20;
+        }
+        return parsed;
+      }
     } catch (e) {
       console.error("Failed to load state", e);
     }

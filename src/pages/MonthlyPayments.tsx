@@ -1,16 +1,87 @@
-import React from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useAppContext } from '../store/AppContext';
+import { useOrganization } from '../store/OrganizationContext';
+import { playerService } from '../services/playerService';
+import type { PlayerCategory, LegacyPlayer, MatchFormat } from '../types';
 import clsx from 'clsx';
 import { getPositionBadgeStyle } from '../components/players/PlayerCard';
 
 const DEFAULT_PLAYER_PHOTO = 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120&auto=format&fit=crop&q=80';
 
+const MESES = [
+  'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 
+  'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
+];
+const ANOS = ['2025', '2026', '2027', '2028', '2029', '2030'];
+
 const MonthlyPayments: React.FC = () => {
   const { state, updateState } = useAppContext();
+  const { currentOrganization } = useOrganization();
+  const organizationId = currentOrganization?.id;
+  const activeFormat: MatchFormat = (currentOrganization?.game_format as MatchFormat) || 'Fut7';
 
-  const mensalistas = state.players
-    .filter(p => p.category === 'mensalista')
-    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' }));
+  const [isMonthYearDropdownOpen, setIsMonthYearDropdownOpen] = useState(false);
+
+  // Parse current month and year
+  const parts = (state.selectedMonth || 'Agosto 2026').split(' ');
+  const currentMonth = parts[0] || 'Agosto';
+  const currentYear = parts[1] || '2026';
+
+  const handleSelectMonth = (m: string) => {
+    updateState({ selectedMonth: `${m} ${currentYear}` });
+    setIsMonthYearDropdownOpen(false);
+  };
+
+  const handleSelectYear = (y: string) => {
+    updateState({ selectedMonth: `${currentMonth} ${y}` });
+    setIsMonthYearDropdownOpen(false);
+  };
+
+  // Sync players from playerService if state.players is empty
+  useEffect(() => {
+    if (!organizationId) return;
+    if (!state.players || state.players.length === 0) {
+      playerService.getPlayers(organizationId, activeFormat).then(data => {
+        const defaultMensalista = state.defaultMensalistaVal || 50;
+        const defaultDiarista = state.defaultDiaristaVal || 20;
+
+        const legacyList: LegacyPlayer[] = data.map(p => {
+          const cat = (p.category || 'mensalista').toLowerCase().trim() as PlayerCategory;
+          const isMen = cat === 'mensalista';
+          const standardVal = isMen ? defaultMensalista : defaultDiarista;
+          const val = (p.daily_value && p.daily_value > 0) ? p.daily_value : standardVal;
+
+          return {
+            id: p.id,
+            name: p.name,
+            nickname: p.nickname || '',
+            position: (p.position || 'goleiro').toLowerCase() as any,
+            category: isMen ? 'mensalista' : 'diarista',
+            value: val,
+            photo: p.photo_url || undefined,
+            birth_date: p.birth_date,
+            matches: 0,
+            goals: 0,
+            assists: 0,
+            yellowCards: 0,
+            blueCards: 0,
+            redCards: 0,
+          };
+        });
+
+        updateState({ players: legacyList });
+      }).catch(err => {
+        console.error('Erro ao sincronizar jogadores no Controle de Mensalidades:', err);
+      });
+    }
+  }, [organizationId, activeFormat, state.players, state.defaultMensalistaVal, state.defaultDiaristaVal, updateState]);
+
+  // Filter ONLY mensalistas, sorted alphabetically
+  const mensalistas = useMemo(() => {
+    return (state.players || [])
+      .filter(p => (p.category || '').toLowerCase().trim() === 'mensalista')
+      .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' }));
+  }, [state.players]);
 
   const monthMap = state.monthlyPaymentsByMonth[state.selectedMonth] || {};
 
@@ -20,26 +91,50 @@ const MonthlyPayments: React.FC = () => {
   let countPend = 0;
 
   mensalistas.forEach(p => {
-    const isPaid = monthMap[p.id] || false;
-    const val = p.value || 60;
+    const payment = monthMap[p.id];
+    let isPaid = false;
+    let paymentVal = p.value || state.defaultMensalistaVal || 50;
+
+    if (typeof payment === 'object' && payment !== null) {
+      isPaid = !!payment.paid;
+      if (isPaid && payment.value !== undefined && payment.value > 0) {
+        paymentVal = payment.value;
+      }
+    } else if (typeof payment === 'boolean') {
+      isPaid = payment;
+    }
+
     if (isPaid) {
-      totalPaid += val;
+      totalPaid += paymentVal;
       countPaid++;
     } else {
-      totalPend += val;
+      totalPend += paymentVal;
       countPend++;
     }
   });
 
   const togglePayment = (playerId: string) => {
-    const currentStatus = monthMap[playerId] || false;
+    const p = mensalistas.find(x => x.id === playerId);
+    const playerFee = p?.value || state.defaultMensalistaVal || 50;
+    const currentPayment = monthMap[playerId];
     
+    let isCurrentlyPaid = false;
+    if (typeof currentPayment === 'object' && currentPayment !== null) {
+      isCurrentlyPaid = !!currentPayment.paid;
+    } else if (typeof currentPayment === 'boolean') {
+      isCurrentlyPaid = currentPayment;
+    }
+
+    const nextPayment = isCurrentlyPaid 
+      ? false 
+      : { paid: true, value: playerFee, date: new Date().toISOString() };
+
     updateState({
       monthlyPaymentsByMonth: {
         ...state.monthlyPaymentsByMonth,
         [state.selectedMonth]: {
           ...monthMap,
-          [playerId]: !currentStatus
+          [playerId]: nextPayment
         }
       }
     });
@@ -49,55 +144,161 @@ const MonthlyPayments: React.FC = () => {
 
   return (
     <div className="space-y-5 pb-20">
+      {/* Cabeçalho */}
       <div>
         <h1 className="text-xl font-black text-white uppercase tracking-wider">Controle de Mensalidades</h1>
-        <p className="text-xs text-slate-400">Controle individual dos mensalistas.</p>
+        <p className="text-xs text-slate-400">Controle individual e automático dos mensalistas cadastrados.</p>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        <div className="neon-card p-3.5 rounded-2xl border border-neon-green/40 bg-neon-green/5">
-          <span className="text-[10px] font-black text-neon-green uppercase block">RECEBIDO</span>
-          <p className="text-lg font-black text-white">{formatBRL(totalPaid)}</p>
-          <span className="text-[10px] text-slate-400 block mt-0.5">{countPaid} jogadores</span>
+      {/* Seletor de Mês/Ano */}
+      <div className={`flex justify-center relative ${isMonthYearDropdownOpen ? 'z-20' : 'z-10'}`}>
+        <div 
+          onClick={() => setIsMonthYearDropdownOpen(!isMonthYearDropdownOpen)}
+          className="bg-dark-900 border border-white/10 rounded-2xl px-5 py-3 flex items-center justify-between w-full md:max-w-sm cursor-pointer hover:border-white/20 hover:bg-dark-800 transition shadow-lg"
+        >
+          <div className="flex items-center gap-2.5">
+            <i className="fa-regular fa-calendar text-neon-cyan text-base"></i>
+            <span className="font-bold text-white text-base tracking-wide capitalize">{currentMonth} {currentYear}</span>
+          </div>
+          <i className={`fa-solid fa-chevron-down text-slate-400 text-xs transition-transform ${isMonthYearDropdownOpen ? 'rotate-180' : ''}`}></i>
         </div>
 
-        <div className="neon-card p-3.5 rounded-2xl border border-neon-red/40 bg-neon-red/5">
-          <span className="text-[10px] font-black text-neon-red uppercase block">PENDENTE</span>
-          <p className="text-lg font-black text-neon-red">{formatBRL(totalPend)}</p>
-          <span className="text-[10px] text-slate-400 block mt-0.5">{countPend} jogadores</span>
-        </div>
-      </div>
-
-      <div className="space-y-2.5">
-        {mensalistas.map(p => {
-          const isPaid = monthMap[p.id] || false;
-          return (
-            <div key={p.id} className="flex justify-between items-center bg-dark-950 p-3 rounded-2xl border border-white/5 text-xs transition">
-              <div className="flex items-center gap-3">
-                <img src={p.photo || DEFAULT_PLAYER_PHOTO} alt="Foto" className="w-10 h-10 rounded-full object-cover border border-white/10" />
+        {isMonthYearDropdownOpen && (
+          <>
+            <div 
+              className="fixed inset-0 z-10" 
+              onClick={() => setIsMonthYearDropdownOpen(false)} 
+            />
+            <div className="absolute top-full mt-2 w-full md:max-w-sm bg-dark-950 border border-white/10 rounded-2xl shadow-2xl p-4 overflow-hidden z-20">
+              <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <span className="font-bold text-white text-sm block">{p.name}</span>
-                  <div className="flex items-center gap-2 mt-0.5">
-                    <span className="text-[10px] text-slate-400">Posição:</span>
-                    <span className={clsx("text-[9px] px-1.5 py-0.5 rounded font-black uppercase", getPositionBadgeStyle(p.position))}>{p.position}</span>
+                  <label className="text-[10px] text-slate-400 font-bold uppercase mb-2 block">Mês</label>
+                  <div className="max-h-48 overflow-y-auto custom-scrollbar pr-1 space-y-1">
+                    {MESES.map(m => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => handleSelectMonth(m)}
+                        className={clsx(
+                          "w-full text-left px-3 py-1.5 rounded-lg text-xs font-bold transition",
+                          currentMonth === m ? 'bg-neon-cyan/20 text-neon-cyan' : 'text-slate-300 hover:bg-white/5'
+                        )}
+                      >
+                        {m}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-[10px] text-slate-400 font-bold uppercase mb-2 block">Ano</label>
+                  <div className="max-h-48 overflow-y-auto custom-scrollbar pr-1 space-y-1">
+                    {ANOS.map(y => (
+                      <button
+                        key={y}
+                        type="button"
+                        onClick={() => handleSelectYear(y)}
+                        className={clsx(
+                          "w-full text-left px-3 py-1.5 rounded-lg text-xs font-bold transition",
+                          currentYear === y ? 'bg-neon-cyan/20 text-neon-cyan' : 'text-slate-300 hover:bg-white/5'
+                        )}
+                      >
+                        {y}
+                      </button>
+                    ))}
                   </div>
                 </div>
               </div>
-
-              <button 
-                type="button" 
-                onClick={() => togglePayment(p.id)} 
-                className={clsx(
-                  "px-3.5 py-2 rounded-xl font-black text-xs cursor-pointer transition",
-                  isPaid ? "bg-neon-green/20 text-neon-green border border-neon-green" : "bg-neon-red/20 text-neon-red border border-neon-red"
-                )}
-              >
-                {isPaid ? `${formatBRL(p.value)} ✓` : formatBRL(p.value)}
-              </button>
             </div>
-          );
-        })}
+          </>
+        )}
       </div>
+
+      {/* Indicadores */}
+      <div className="grid grid-cols-2 gap-3">
+        <div className="neon-card p-3.5 rounded-2xl border border-neon-green/40 bg-neon-green/5 shadow-[0_0_15px_rgba(0,230,118,0.1)]">
+          <span className="text-[10px] font-black text-neon-green uppercase block tracking-wider">RECEBIDO ({currentMonth})</span>
+          <p className="text-xl font-black text-white mt-0.5">{formatBRL(totalPaid)}</p>
+          <span className="text-[10px] text-slate-400 block mt-0.5">{countPaid} {countPaid === 1 ? 'jogador' : 'jogadores'}</span>
+        </div>
+
+        <div className="neon-card p-3.5 rounded-2xl border border-neon-red/40 bg-neon-red/5 shadow-[0_0_15px_rgba(255,64,92,0.1)]">
+          <span className="text-[10px] font-black text-neon-red uppercase block tracking-wider">PENDENTE ({currentMonth})</span>
+          <p className="text-xl font-black text-neon-red mt-0.5">{formatBRL(totalPend)}</p>
+          <span className="text-[10px] text-slate-400 block mt-0.5">{countPend} {countPend === 1 ? 'jogador' : 'jogadores'}</span>
+        </div>
+      </div>
+
+      {/* Lista de Mensalistas */}
+      {mensalistas.length === 0 ? (
+        <div className="bg-dark-950 border border-white/10 rounded-2xl p-8 text-center mt-4">
+          <div className="w-12 h-12 rounded-full bg-white/5 mx-auto flex items-center justify-center mb-3">
+            <i className="fa-solid fa-users-slash text-slate-400 text-lg"></i>
+          </div>
+          <p className="text-white font-bold text-sm">Nenhum mensalista cadastrado</p>
+          <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
+            Cadastre jogadores como mensalistas no menu <span className="text-neon-cyan font-bold">Jogadores</span>. Eles aparecerão automaticamente aqui.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-2.5">
+          {mensalistas.map(p => {
+            const payment = monthMap[p.id];
+            let isPaid = false;
+            let displayVal = p.value || state.defaultMensalistaVal || 50;
+
+            if (typeof payment === 'object' && payment !== null) {
+              isPaid = !!payment.paid;
+              if (isPaid && payment.value !== undefined && payment.value > 0) {
+                displayVal = payment.value;
+              }
+            } else if (typeof payment === 'boolean') {
+              isPaid = payment;
+            }
+
+            return (
+              <div 
+                key={p.id} 
+                className="flex justify-between items-center bg-dark-950 p-3 rounded-2xl border border-white/5 text-xs transition hover:border-white/10"
+              >
+                <div className="flex items-center gap-3">
+                  <img 
+                    src={p.photo || DEFAULT_PLAYER_PHOTO} 
+                    alt={p.name} 
+                    className="w-10 h-10 rounded-full object-cover border border-white/10 shrink-0" 
+                  />
+                  <div>
+                    <span className="font-bold text-white text-sm block leading-snug">{p.name}</span>
+                    <div className="flex items-center gap-2 mt-0.5">
+                      <span className="text-[10px] text-slate-400">Posição:</span>
+                      <span className={clsx("text-[9px] px-1.5 py-0.5 rounded font-black uppercase", getPositionBadgeStyle(p.position))}>
+                        {p.position}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button 
+                    type="button" 
+                    onClick={() => togglePayment(p.id)} 
+                    title={isPaid ? "Clique para marcar como Pendente" : "Clique para marcar como Pago"}
+                    className={clsx(
+                      "px-3 py-1.5 rounded-xl font-black text-xs cursor-pointer transition flex items-center gap-1.5",
+                      isPaid 
+                        ? "bg-neon-green/20 text-neon-green border border-neon-green/60 shadow-[0_0_10px_rgba(0,230,118,0.2)] hover:bg-neon-green/30" 
+                        : "bg-neon-red/20 text-neon-red border border-neon-red/60 shadow-[0_0_10px_rgba(255,64,92,0.2)] hover:bg-neon-red/30"
+                    )}
+                  >
+                    <span>{formatBRL(displayVal)}</span>
+                    <i className={clsx("fa-solid text-[10px]", isPaid ? "fa-check" : "fa-clock")}></i>
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };

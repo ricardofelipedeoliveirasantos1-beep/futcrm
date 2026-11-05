@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAppContext } from '../store/AppContext';
 import { useOrganization } from '../store/OrganizationContext';
+import { playerService } from '../services/playerService';
 import type { MatchFormat } from '../types';
 import { Check, Info, AlertTriangle, Save } from 'lucide-react';
 import clsx from 'clsx';
@@ -41,7 +42,7 @@ const Settings: React.FC = () => {
 
   const [selectedFormat, setSelectedFormat] = useState<MatchFormat>(activeOrgFormat);
   const [customTeamNames, setCustomTeamNames] = useState(state.customTeamNames);
-  const [defaultMensalistaVal, setDefaultMensalistaVal] = useState(state.defaultMensalistaVal || 60);
+  const [defaultMensalistaVal, setDefaultMensalistaVal] = useState(state.defaultMensalistaVal || 50);
   const [defaultDiaristaVal, setDefaultDiaristaVal] = useState(state.defaultDiaristaVal || 20);
 
   const [isSaving, setIsSaving] = useState(false);
@@ -86,12 +87,34 @@ const Settings: React.FC = () => {
         formatChanged = true;
       }
 
-      // 2. Atualizar estado geral (nomes dos times e valores)
+      if (defaultMensalistaVal <= 0 || defaultDiaristaVal <= 0) {
+        setErrorFeedback('Os valores de mensalidade e diária devem ser maiores que zero.');
+        setIsSaving(false);
+        return;
+      }
+
+      // 2. Atualizar estado dos jogadores com os novos valores padrão
+      const updatedPlayers = (state.players || []).map(p => {
+        const cat = (p.category || '').toLowerCase().trim();
+        if (cat === 'mensalista') {
+          return { ...p, value: defaultMensalistaVal };
+        } else if (cat === 'diarista') {
+          return { ...p, value: defaultDiaristaVal };
+        }
+        return p;
+      });
+
+      if (currentOrganization?.id) {
+        await playerService.updateDefaultValues(currentOrganization.id, defaultMensalistaVal, defaultDiaristaVal);
+      }
+
+      // 3. Atualizar estado geral (nomes dos times, valores e lista de jogadores)
       updateState({
         customTeamNames,
         defaultMensalistaVal,
         defaultDiaristaVal,
         currentFormat: selectedFormat,
+        players: updatedPlayers,
       });
 
       if (formatChanged) {

@@ -171,8 +171,9 @@ const Matches: React.FC = () => {
   };
 
   const selectedRealPlayers = realPlayers.filter(p => state.selectedPlayerIds.includes(p.id));
-  const selectedDiaristas = selectedRealPlayers.filter(p => p.category?.toLowerCase() === 'diarista');
-  const totalDiaristasValue = selectedDiaristas.reduce((acc, p) => acc + (p.daily_value || 0), 0);
+  const defaultDiaristaFee = state.defaultDiaristaVal || 20;
+  const selectedDiaristas = selectedRealPlayers.filter(p => (p.category || '').toLowerCase().trim() === 'diarista');
+  const totalDiaristasValue = selectedDiaristas.reduce((acc, p) => acc + (p.daily_value || defaultDiaristaFee), 0);
 
   // Confirm Players Step
   const handleConfirmPlayers = () => {
@@ -754,7 +755,7 @@ const Matches: React.FC = () => {
                           </div>
                           {isDiarista && (
                             <span className="text-[12px] text-neon-green font-black block mt-1 tracking-wide">
-                              R$ {(p.daily_value || 0).toFixed(2).replace('.', ',')}
+                              R$ {((p.daily_value && p.daily_value > 0) ? p.daily_value : defaultDiaristaFee).toFixed(2).replace('.', ',')}
                             </span>
                           )}
                         </div>
@@ -782,7 +783,7 @@ const Matches: React.FC = () => {
                       {d.name.split(' ')[0]}
                       {d.id.startsWith('dev-player') && <span className="text-[9px] bg-white/10 text-white/50 px-1 py-0.5 rounded-sm">TESTE</span>}
                     </span>
-                    <span className="text-neon-green font-bold">R$ {(d.daily_value || 0).toFixed(2).replace('.', ',')}</span>
+                    <span className="text-neon-green font-bold">R$ {((d.daily_value && d.daily_value > 0) ? d.daily_value : defaultDiaristaFee).toFixed(2).replace('.', ',')}</span>
                   </div>
                 ))}
               </div>

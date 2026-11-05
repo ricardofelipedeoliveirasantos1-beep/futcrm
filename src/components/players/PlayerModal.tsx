@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useAppContext } from '../../store/AppContext';
 import type { Player, PlayerCategory, PlayerPosition, MatchFormat } from '../../types';
 import clsx from 'clsx';
 import { POSITION_COLORS, getPositionLabel, getAvailablePositionsForFormat } from '../../utils/positionColors';
@@ -35,6 +36,10 @@ const PlayerModal: React.FC<PlayerModalProps> = ({
   saveError,
   gameFormat = 'Fut7'
 }) => {
+  const { state } = useAppContext();
+  const defaultMensalistaVal = state?.defaultMensalistaVal || 50;
+  const defaultDiaristaVal = state?.defaultDiaristaVal || 20;
+
   const availablePositions = getAvailablePositionsForFormat(gameFormat);
   const defaultPos = availablePositions[0]?.id || 'goleiro';
 
@@ -42,7 +47,7 @@ const PlayerModal: React.FC<PlayerModalProps> = ({
   const [position, setPosition] = useState<PlayerPosition>(defaultPos);
   const [isPositionOpen, setIsPositionOpen] = useState(false);
   const [category, setCategory] = useState<PlayerCategory>('mensalista');
-  const [value, setValue] = useState('50');
+  const [value, setValue] = useState(defaultMensalistaVal.toString());
   const [birthDate, setBirthDate] = useState('');
   const [photoUrl, setPhotoUrl] = useState('');
   const [photoFile, setPhotoFile] = useState<File | null>(null);
@@ -71,23 +76,29 @@ const PlayerModal: React.FC<PlayerModalProps> = ({
         else if (rawPos === 'pivo' || rawPos === 'pivô') rawPos = 'atacante';
       }
 
+      const rawCat = (playerToEdit.category || 'mensalista').toLowerCase().trim() as PlayerCategory;
+      const isMen = rawCat === 'mensalista';
+
       setPosition(rawPos as PlayerPosition);
-      setCategory((playerToEdit.category as PlayerCategory) || 'mensalista');
+      setCategory(isMen ? 'mensalista' : 'diarista');
       setPhotoUrl(playerToEdit.photo_url || '');
-      setValue(playerToEdit.daily_value ? playerToEdit.daily_value.toString().replace('.', ',') : '');
+      
+      const defaultVal = isMen ? defaultMensalistaVal : defaultDiaristaVal;
+      const currentVal = playerToEdit.daily_value ? playerToEdit.daily_value : defaultVal;
+      setValue(currentVal.toString().replace('.', ','));
       setBirthDate(playerToEdit.birth_date || '');
     } else {
       setName('');
       setPosition(defaultPos);
       setCategory('mensalista');
       setPhotoUrl('');
-      setValue('50');
+      setValue(defaultMensalistaVal.toString());
       setBirthDate('');
     }
     setPhotoFile(null);
     setPreviewUrl(null);
     setIsPositionOpen(false);
-  }, [playerToEdit, isOpen, gameFormat, defaultPos]);
+  }, [playerToEdit, isOpen, gameFormat, defaultPos, defaultMensalistaVal, defaultDiaristaVal]);
 
   // Clean up preview URL memory leak
   useEffect(() => {
@@ -98,12 +109,10 @@ const PlayerModal: React.FC<PlayerModalProps> = ({
 
   const handleCategoryChange = (cat: PlayerCategory) => {
     setCategory(cat);
-    if (!playerToEdit) {
-      if (cat === 'mensalista') {
-        setValue('50');
-      } else {
-        setValue('');
-      }
+    if (cat === 'mensalista') {
+      setValue(defaultMensalistaVal.toString());
+    } else {
+      setValue(defaultDiaristaVal.toString());
     }
   };
 
@@ -313,7 +322,9 @@ const PlayerModal: React.FC<PlayerModalProps> = ({
             </div>
 
             <div>
-              <label className="text-[10px] text-slate-400 uppercase font-bold ml-1">Valor</label>
+              <label className="text-[10px] text-slate-400 uppercase font-bold ml-1">
+                {category === 'mensalista' ? 'Mensalidade' : 'Diária'}
+              </label>
               <div className="relative mt-1">
                 <span className={clsx(
                   "absolute left-3 top-1/2 -translate-y-1/2 font-bold text-sm",

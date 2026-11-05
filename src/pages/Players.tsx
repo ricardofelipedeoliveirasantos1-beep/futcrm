@@ -1,12 +1,14 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import type { Player, MatchFormat } from '../types';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import type { Player, MatchFormat, PlayerCategory, LegacyPlayer } from '../types';
 import PlayerCard from '../components/players/PlayerCard';
 import PlayerModal from '../components/players/PlayerModal';
 import { useOrganization } from '../store/OrganizationContext';
+import { useAppContext } from '../store/AppContext';
 import { playerService } from '../services/playerService';
 
 const Players: React.FC = () => {
   const { currentOrganization, role } = useOrganization();
+  const { state, updateState } = useAppContext();
   const organizationId = currentOrganization?.id;
   const activeFormat: MatchFormat = (currentOrganization?.game_format as MatchFormat) || 'Fut7';
 
@@ -32,31 +34,66 @@ const Players: React.FC = () => {
 
   const canEdit = role ? ['proprietario', 'administrador', 'assistente'].includes(role) : false;
 
-  const fetchPlayers = async () => {
+  const fetchPlayers = useCallback(async () => {
     if (!organizationId) return;
     try {
       setLoading(true);
       setError(null);
       const data = await playerService.getPlayers(organizationId, activeFormat);
       setPlayers(data);
+
+      // Sincronizar automaticamente com o AppContext para Controle de Mensalidades e Dashboard
+      const defaultMensalista = state?.defaultMensalistaVal || 50;
+      const defaultDiarista = state?.defaultDiaristaVal || 20;
+
+      const legacyList: LegacyPlayer[] = data.map(p => {
+        const cat = (p.category || 'mensalista').toLowerCase().trim();
+        const isMen = cat === 'mensalista';
+        const legacyCat: PlayerCategory = isMen ? 'mensalista' : 'diarista';
+        const standardVal = isMen ? defaultMensalista : defaultDiarista;
+        const val = (p.daily_value && p.daily_value > 0) ? p.daily_value : standardVal;
+        const existing = (state?.players || []).find(x => x.id === p.id);
+
+        return {
+          id: p.id,
+          name: p.name,
+          nickname: p.nickname || '',
+          position: (p.position || 'goleiro').toLowerCase() as any,
+          category: legacyCat,
+          value: val,
+          photo: p.photo_url || undefined,
+          birth_date: p.birth_date,
+          matches: existing?.matches || 0,
+          goals: existing?.goals || 0,
+          assists: existing?.assists || 0,
+          yellowCards: existing?.yellowCards || 0,
+          blueCards: existing?.blueCards || 0,
+          redCards: existing?.redCards || 0,
+        };
+      });
+
+      updateState({ players: legacyList });
     } catch (err: any) {
       setError(err.message || 'Erro ao carregar jogadores.');
     } finally {
       setLoading(false);
     }
-  };
+  }, [organizationId, activeFormat, state?.defaultMensalistaVal, state?.defaultDiaristaVal, updateState]);
 
   useEffect(() => {
     fetchPlayers();
-  }, [organizationId, activeFormat]);
+  }, [fetchPlayers]);
 
   const totalPlayers = players.length;
-  const mensalistasCount = players.filter(p => p.category === 'mensalista').length;
-  const diaristasCount = players.filter(p => p.category === 'diarista').length;
+  const mensalistasCount = players.filter(p => (p.category || '').toLowerCase().trim() === 'mensalista').length;
+  const diaristasCount = players.filter(p => (p.category || '').toLowerCase().trim() === 'diarista').length;
 
   const filteredPlayers = useMemo(() => {
     return players
-      .filter(p => filterCategory === 'todos' || p.category === filterCategory)
+      .filter(p => {
+        if (filterCategory === 'todos') return true;
+        return (p.category || '').toLowerCase().trim() === filterCategory;
+      })
       .filter(p => 
         p.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
         (p.nickname && p.nickname.toLowerCase().includes(searchQuery.toLowerCase()))
@@ -92,8 +129,15 @@ const Players: React.FC = () => {
         finalPhotoUrl = await playerService.uploadPhoto(photoFile, organizationId);
       }
 
+      const defaultVal = ((playerData.category || '').toLowerCase().trim() === 'diarista') 
+        ? (state.defaultDiaristaVal || 20) 
+        : (state.defaultMensalistaVal || 50);
+
       const finalPlayerData = {
         ...playerData,
+        daily_value: (playerData.daily_value !== undefined && playerData.daily_value > 0)
+          ? playerData.daily_value
+          : defaultVal,
         photo_url: finalPhotoUrl
       };
 
@@ -135,14 +179,27 @@ const Players: React.FC = () => {
   const handleToggleCategory = async (player: Player) => {
     if (!organizationId) return;
     try {
-      const newCategory = player.category === 'mensalista' ? 'diarista' : 'mensalista';
+      const isCurrentMen = (player.category || '').toLowerCase().trim() === 'mensalista';
+      const newCategory: 'mensalista' | 'diarista' = isCurrentMen ? 'diarista' : 'mensalista';
+      const defaultValue = newCategory === 'mensalista'
+        ? (state.defaultMensalistaVal || 50)
+        : (state.defaultDiaristaVal || 20);
       
       // Update local state optimistically
       setPlayers(prev => prev.map(p => 
-        p.id === player.id ? { ...p, category: newCategory } : p
+        p.id === player.id ? { ...p, category: newCategory, daily_value: defaultValue } : p
       ));
 
-      await playerService.updatePlayer(player.id, { category: newCategory }, organizationId);
+      // Update global context state optimistically so MonthlyPayments & Dashboard reflect it instantly
+      if (state.players) {
+        updateState({
+          players: state.players.map(p => 
+            p.id === player.id ? { ...p, category: newCategory, value: defaultValue } : p
+          )
+        });
+      }
+
+      await playerService.updatePlayer(player.id, { category: newCategory, daily_value: defaultValue }, organizationId);
     } catch (err: any) {
       console.error('Erro ao alternar categoria:', err);
       // Revert on error by refetching

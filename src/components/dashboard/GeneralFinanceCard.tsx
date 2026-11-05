@@ -17,13 +17,22 @@ export const GeneralFinanceCard: React.FC = () => {
     const expensesList = state?.expensesList || [];
     const history = state?.history || [];
 
+    const defaultMenVal = state?.defaultMensalistaVal || 50;
+
     // 1. Arrecadação Total (Acumulada de todos os tempos):
     // Mensalistas pagos em todos os meses registrados
     const allMensalistasTotal = Object.values(monthlyPayments).reduce((acc, monthMap) => {
       let monthSum = 0;
       players.forEach(p => {
-        if (monthMap && monthMap[p.id]) {
-          monthSum += (p.value || 60);
+        if ((p.category || '').toLowerCase().trim() === 'mensalista') {
+          const payment = monthMap && monthMap[p.id];
+          if (payment) {
+            if (typeof payment === 'object' && payment !== null) {
+              if (payment.paid) monthSum += (payment.value || p.value || defaultMenVal);
+            } else if (payment === true) {
+              monthSum += (p.value || defaultMenVal);
+            }
+          }
         }
       });
       return acc + monthSum;
@@ -46,10 +55,31 @@ export const GeneralFinanceCard: React.FC = () => {
     // 2. Despesas Totais (Todas as despesas cadastradas no sistema)
     const totalExpenses = expensesList.reduce((acc, e) => acc + (e.value || 0), 0);
 
-    // 3. Recebido no mês de referência
-    const mensalistasPaidMonth = players
-      .filter(p => p.category === 'mensalista' && currentMonthData[p.id])
-      .reduce((acc, p) => acc + (p.value || 60), 0);
+    // 3. Recebido no mês de referência e Pendências
+    const mensalistas = players.filter(p => (p.category || '').toLowerCase().trim() === 'mensalista');
+    let mensalistasPaidMonth = 0;
+    let pendingMonth = 0;
+
+    mensalistas.forEach(p => {
+      const payment = currentMonthData[p.id];
+      let isPaid = false;
+      let paymentVal = p.value || defaultMenVal;
+
+      if (typeof payment === 'object' && payment !== null) {
+        isPaid = !!payment.paid;
+        if (isPaid && payment.value !== undefined && payment.value > 0) {
+          paymentVal = payment.value;
+        }
+      } else if (typeof payment === 'boolean') {
+        isPaid = payment;
+      }
+
+      if (isPaid) {
+        mensalistasPaidMonth += paymentVal;
+      } else {
+        pendingMonth += paymentVal;
+      }
+    });
 
     const diaristasPaidMonth = history.reduce((acc, m) => {
       const mDate = (m.date || '').toLowerCase();
@@ -73,11 +103,6 @@ export const GeneralFinanceCard: React.FC = () => {
     const expensesMonth = expensesList
       .filter(e => e.month === selectedMonth)
       .reduce((acc, e) => acc + (e.value || 0), 0);
-
-    // 5. Pendências (mês de referência): Mensalistas que ainda NÃO pagaram
-    const pendingMonth = players
-      .filter(p => p.category === 'mensalista' && !currentMonthData[p.id])
-      .reduce((acc, p) => acc + (p.value || 60), 0);
 
     // 6. Saldo Líquido Acumulado
     const accumulatedNetBalance = totalRevenue - totalExpenses;

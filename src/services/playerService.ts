@@ -56,8 +56,8 @@ export const playerService = {
         name: playerData.name || 'Jogador Teste',
         nickname: playerData.nickname || null,
         position: playerData.position || 'Meia',
-        category: playerData.category || 'Mensalista',
-        daily_value: playerData.daily_value || 0,
+        category: (playerData.category || 'mensalista').toLowerCase().trim(),
+        daily_value: playerData.daily_value ?? 50,
         photo_url: playerData.photo_url || null,
         birth_date: playerData.birth_date || null,
         game_format: targetFormat,
@@ -192,6 +192,34 @@ export const playerService = {
     if (error) {
       console.error('Erro ao excluir jogador:', error);
       throw error;
+    }
+  },
+
+  async updateDefaultValues(organizationId: string, mensalistaVal: number, diaristaVal: number): Promise<void> {
+    if (organizationId === 'demo-org-id') {
+      memoryDemoPlayers = memoryDemoPlayers.map(p => {
+        const cat = (p.category || '').toLowerCase().trim();
+        if (cat === 'mensalista') return { ...p, daily_value: mensalistaVal };
+        if (cat === 'diarista') return { ...p, daily_value: diaristaVal };
+        return p;
+      });
+      return;
+    }
+
+    try {
+      await supabase
+        .from('players')
+        .update({ daily_value: mensalistaVal })
+        .eq('organization_id', organizationId)
+        .ilike('category', 'mensalista');
+
+      await supabase
+        .from('players')
+        .update({ daily_value: diaristaVal })
+        .eq('organization_id', organizationId)
+        .ilike('category', 'diarista');
+    } catch (err) {
+      console.warn('Erro ao atualizar valores no Supabase:', err);
     }
   }
 };

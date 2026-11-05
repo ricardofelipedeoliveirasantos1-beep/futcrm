@@ -39,12 +39,21 @@ const Finance: React.FC = () => {
     updateState({ selectedMonth: `${currentMonth} ${y}` });
   };
 
-  const mensalistas = state.players.filter(p => p.category === 'mensalista');
+  const mensalistas = (state.players || []).filter(p => (p.category || '').toLowerCase().trim() === 'mensalista');
   const monthMap = state.monthlyPaymentsByMonth[state.selectedMonth] || {};
 
   let mensalistasPaid = 0;
   mensalistas.forEach(p => {
-    if (monthMap[p.id]) mensalistasPaid += (p.value || 60);
+    const payment = monthMap[p.id];
+    if (payment) {
+      if (typeof payment === 'object' && payment !== null) {
+        if (payment.paid) {
+          mensalistasPaid += (payment.value || p.value || state.defaultMensalistaVal || 50);
+        }
+      } else if (payment === true) {
+        mensalistasPaid += (p.value || state.defaultMensalistaVal || 50);
+      }
+    }
   });
 
   let diaristasPaid = 0;

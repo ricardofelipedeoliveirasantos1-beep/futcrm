@@ -20,8 +20,9 @@ export const getPositionBadgeStyle = (pos: string) => {
 };
 
 const PlayerCard: React.FC<PlayerCardProps> = ({ player, onEdit, onToggleCategory, canEdit = true }) => {
-  const isMensalista = player.category === 'mensalista';
-  const isDiarista = player.category === 'diarista';
+  const catNormalized = (player.category || '').toLowerCase().trim();
+  const isMensalista = catNormalized === 'mensalista';
+  const isDiarista = catNormalized === 'diarista';
   const isOff = !isMensalista && !isDiarista;
 
   // Avatar: foto real > pravatar (avatar realista gerado)

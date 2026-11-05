@@ -126,7 +126,7 @@ export interface AppState {
   teamCollapsedState: Record<string, boolean>;
   modalCategory: PlayerCategory;
   selectedMonth: string;
-  monthlyPaymentsByMonth: Record<string, Record<string, boolean>>;
+  monthlyPaymentsByMonth: Record<string, Record<string, boolean | { paid: boolean; value?: number; date?: string }>>;
   expensesList: Expense[];
   announcements: Announcement[];
   players: LegacyPlayer[];
