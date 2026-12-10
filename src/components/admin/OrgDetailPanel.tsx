@@ -129,7 +129,7 @@ export default function OrgDetailPanel({
 
       <div className="grid grid-cols-2 gap-4">
         {renderField('Próxima Cobrança', formatDate(org.subscription_ends_at))}
-        {renderField('Valor Mensal', org.plan_type === 'premium' ? formatCurrency(29.90) : formatCurrency(19.90))}
+        {renderField('Valor Mensal', org.plan_type === 'premium' ? formatCurrency(49.99) : formatCurrency(49.99))}
       </div>
 
       <div className="grid grid-cols-2 gap-4">
@@ -261,7 +261,7 @@ export default function OrgDetailPanel({
 
       <div className="grid grid-cols-2 gap-4">
         {renderField('Próxima Cobrança', formatDate(org.subscription_ends_at))}
-        {renderField('Valor Mensal', org.plan_type === 'premium' ? formatCurrency(29.90) : formatCurrency(19.90))}
+        {renderField('Valor Mensal', org.plan_type === 'premium' ? formatCurrency(49.99) : formatCurrency(49.99))}
       </div>
 
       {org.subscription_status === 'past_due' && (

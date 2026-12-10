@@ -1,210 +1,184 @@
-import React, { useState } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
-import { useAuth } from '../store/AuthContext';
+import { AlertCircle, ArrowLeft, Eye, EyeOff, Lock, LogIn, Mail, ShieldCheck } from 'lucide-react';
 import { getAuthErrorMessage } from '../utils/authErrors';
-
-// Verificação de ambiente seguro para desenvolvimento / homologação local
-const isDevEnvironment = () => {
-  return (
-    import.meta.env.DEV ||
-    (typeof window !== 'undefined' &&
-      (window.location.hostname === 'localhost' ||
-        window.location.hostname === '127.0.0.1' ||
-        window.location.hostname.endsWith('.localhost')))
-  );
-};
+import { useAuth } from '../store/AuthContext';
+import { SUPER_ADMIN_EMAIL } from '../components/TrialExpiredPaywall';
 
 const Login: React.FC = () => {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const { loginDemo } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const { user, loading: authLoading } = useAuth();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const isDev = isDevEnvironment();
+  const from = location.state?.from?.pathname || '/dashboard';
+  const queryParams = new URLSearchParams(location.search);
+  const urlError = queryParams.get('error');
+  const urlErrorCode = queryParams.get('error_code');
+  const urlErrorDesc = queryParams.get('error_description');
+  const callbackErrorMsg = urlErrorDesc
+    ? getAuthErrorMessage({ message: urlErrorDesc, code: urlErrorCode || undefined })
+    : urlError
+      ? `Erro de autenticação: ${urlError}`
+      : null;
+
+  useEffect(() => {
+    if (authLoading || !user) return;
+    const target = user.email?.trim().toLowerCase() === SUPER_ADMIN_EMAIL ? '/master' : from;
+    navigate(target, { replace: true });
+  }, [authLoading, user, navigate, from]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
 
-    const cleanEmail = email.trim().toLowerCase();
+    try {
+      const cleanEmail = email.trim().toLowerCase();
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: cleanEmail,
+        password,
+      });
 
-    // Validação estrita do Modo de Teste Super Admin (exclusivo para dev/local)
-    if (isDev && cleanEmail === 'admin@futcrm.test') {
-      if (password === 'FutCRM@2026') {
-        const success = loginDemo(cleanEmail, password);
-        if (success) {
-          const from = location.state?.from || '/super-admin';
-          navigate(from, { replace: true });
-          return;
-        }
-      }
-      // Rejeita qualquer outra senha para o usuário de teste
-      setError('E-mail ou senha incorretos.');
+      if (error) throw error;
+      const loggedEmail = data.user?.email ?? cleanEmail;
+      const target = loggedEmail.trim().toLowerCase() === SUPER_ADMIN_EMAIL ? '/master' : from;
+      navigate(target, { replace: true });
+    } catch (err: any) {
+      setError(getAuthErrorMessage(err));
+    } finally {
       setLoading(false);
-      return;
     }
-
-    // Fluxo padrão via Supabase Auth
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
-
-    if (error) {
-      setError(getAuthErrorMessage(error));
-      setLoading(false);
-    } else {
-      const from = location.state?.from || '/';
-      navigate(from, { replace: true });
-    }
-  };
-
-  const handleAutofillDemo = () => {
-    setEmail('admin@futcrm.test');
-    setPassword('FutCRM@2026');
-    setError(null);
   };
 
   return (
-    <div className="min-h-screen flex flex-col justify-center items-center py-6 px-4 sm:px-6 lg:px-8 text-white relative overflow-hidden bg-dark-950 font-sans">
-      {/* Premium Background Effects */}
-      <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
-        <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] rounded-full bg-neon-cyan/10 blur-[120px] mix-blend-screen animate-pulse duration-[4000ms]"></div>
-        <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] rounded-full bg-neon-green/10 blur-[120px] mix-blend-screen animate-pulse duration-[5000ms]"></div>
-        <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-[0.03]"></div>
-      </div>
+    <div className="relative flex min-h-dvh w-full flex-col items-center justify-center overflow-hidden bg-black px-4 py-3">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(16,185,129,0.16),transparent_45%),radial-gradient(ellipse_at_80%_80%,rgba(59,130,246,0.10),transparent_45%),radial-gradient(ellipse_at_bottom,rgba(5,150,105,0.10),transparent_50%)]" />
+      <div className="pointer-events-none absolute left-1/2 top-1/2 h-[520px] w-[520px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-emerald-500/10 blur-[140px]" />
+      <div className="pointer-events-none absolute -top-24 right-[-6rem] h-72 w-72 rounded-full bg-cyan-500/10 blur-3xl" />
 
-      <div className="w-full max-w-sm relative z-10 flex flex-col items-center">
-        <div className="text-center mb-6">
-          <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-dark-800 border border-white/10 mb-4 shadow-[0_0_15px_rgba(0,255,136,0.1)]">
-            <svg className="w-6 h-6 text-neon-green" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-            </svg>
+      <div className="relative z-10 w-full max-w-md overflow-hidden rounded-3xl border border-zinc-800/90 bg-zinc-950/90 p-5 shadow-[0_30px_90px_rgba(0,0,0,0.75),0_0_0_1px_rgba(255,255,255,0.03)] backdrop-blur-md sm:p-7">
+        <div className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-emerald-400/80 to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-emerald-500/[0.07] to-transparent" />
+        <div className="pointer-events-none absolute -right-16 -top-16 h-40 w-40 rounded-full bg-emerald-400/10 blur-3xl" />
+
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => navigate('/landing')}
+            className="mb-4 inline-flex min-h-[36px] items-center gap-2 rounded-xl px-2.5 text-sm font-semibold text-zinc-400 transition-colors hover:bg-white/5 hover:text-white focus:outline-none focus:ring-2 focus:ring-emerald-400/50"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Voltar
+          </button>
+
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-emerald-400/40 bg-emerald-400/10 text-emerald-300 shadow-[0_0_18px_rgba(16,185,129,0.22)]">
+              <ShieldCheck className="h-5 w-5" />
+            </div>
+            <div>
+              <span className="block text-sm sm:text-base font-extrabold uppercase tracking-widest text-[#00F57A] leading-none">
+                FUTCRM
+              </span>
+              <h1 className="mt-1 text-2xl font-black tracking-tight text-white sm:text-3xl leading-tight">
+                Acessar Conta
+              </h1>
+            </div>
           </div>
-          <h2 className="text-2xl font-extrabold tracking-tight">
-            Entrar no <span className="text-transparent bg-clip-text bg-gradient-to-r from-neon-cyan to-neon-green">CRMFUT</span>
-          </h2>
+          <p className="mt-2 text-xs sm:text-sm leading-relaxed text-zinc-400">
+            Entre para gerenciar o seu racha.
+          </p>
         </div>
 
-        <div className="w-full bg-dark-900/60 backdrop-blur-xl p-6 sm:p-8 shadow-[0_8px_32px_0_rgba(0,0,0,0.36)] rounded-2xl border border-white/10 relative">
-          
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-1/2 h-[1px] bg-gradient-to-r from-transparent via-neon-green/30 to-transparent"></div>
+        {(error || callbackErrorMsg) && (
+          <div className="relative mt-4 flex items-start gap-2.5 rounded-2xl border border-red-500/30 bg-red-500/10 p-3">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+            <p className="text-xs sm:text-sm font-medium leading-relaxed text-red-300">{error || callbackErrorMsg}</p>
+          </div>
+        )}
 
-          <form className="space-y-4" onSubmit={handleLogin}>
-            {error && (
-              <div className="bg-red-500/10 border border-red-500/30 text-red-400 p-2.5 rounded-lg text-sm text-center flex items-center justify-center gap-2">
-                <svg className="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <span className="leading-tight">{error}</span>
-              </div>
-            )}
-            
-            <div>
-              <label className="block text-sm font-medium text-gray-300 mb-1.5">E-mail</label>
-              <div className="relative group">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-500 group-focus-within:text-neon-cyan transition-colors">
-                  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 12a4 4 0 10-8 0 4 4 0 008 0zm0 0v1.5a2.5 2.5 0 005 0V12a9 9 0 10-9 9m4.5-1.206a8.959 8.959 0 01-4.5 1.207" />
-                  </svg>
-                </div>
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="block w-full rounded-xl border border-white/10 bg-dark-800/50 py-2.5 pl-9 pr-3 text-white placeholder-gray-600 focus:border-neon-cyan focus:ring-1 focus:ring-neon-cyan focus:bg-dark-800 transition-all text-sm"
-                  placeholder="seu@email.com"
-                  style={{ colorScheme: 'dark' }}
-                />
-              </div>
+        <form onSubmit={handleLogin} className="relative mt-5 space-y-3.5">
+          <div>
+            <label htmlFor="email" className="mb-1.5 block text-[11px] font-black uppercase tracking-[0.16em] text-zinc-300">
+              E-mail
+            </label>
+            <div className="relative">
+              <Mail className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-zinc-500" />
+              <input
+                id="email"
+                type="email"
+                required
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="seu@email.com"
+                className="h-11 sm:h-12 w-full rounded-2xl border border-zinc-800 bg-zinc-900/90 pl-12 pr-4 text-base text-zinc-100 placeholder:text-zinc-500 outline-none transition-all hover:border-zinc-700 focus:border-emerald-400 focus:bg-zinc-900 focus:ring-2 focus:ring-emerald-500/20 focus:shadow-[0_0_0_1px_rgba(16,185,129,0.25)]"
+              />
             </div>
+          </div>
 
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-sm font-medium text-gray-300">Senha</label>
-                <Link to="/forgot-password" className="text-xs font-medium text-gray-400 hover:text-neon-cyan transition-colors">
-                  Esqueci minha senha
-                </Link>
-              </div>
-              <div className="relative group">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-500 group-focus-within:text-neon-cyan transition-colors">
-                  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                  </svg>
-                </div>
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="block w-full rounded-xl border border-white/10 bg-dark-800/50 py-2.5 pl-9 pr-3 text-white placeholder-gray-600 focus:border-neon-cyan focus:ring-1 focus:ring-neon-cyan focus:bg-dark-800 transition-all text-sm"
-                  placeholder="••••••••"
-                  style={{ colorScheme: 'dark' }}
-                />
-              </div>
-            </div>
-
-            <div className="pt-2">
+          <div>
+            <label htmlFor="password" className="mb-1.5 block text-[11px] font-black uppercase tracking-[0.16em] text-zinc-300">
+              Senha
+            </label>
+            <div className="relative">
+              <Lock className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-zinc-500" />
+              <input
+                id="password"
+                type={showPassword ? 'text' : 'password'}
+                required
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                className="h-11 sm:h-12 w-full rounded-2xl border border-zinc-800 bg-zinc-900/90 pl-12 pr-12 text-base text-zinc-100 placeholder:text-zinc-500 outline-none transition-all hover:border-zinc-700 focus:border-emerald-400 focus:bg-zinc-900 focus:ring-2 focus:ring-emerald-500/20 focus:shadow-[0_0_0_1px_rgba(16,185,129,0.25)]"
+              />
               <button
-                type="submit"
-                disabled={loading}
-                className="group relative flex w-full justify-center items-center gap-2 rounded-xl bg-gradient-to-r from-neon-green to-[#00d070] py-2.5 px-4 text-sm font-bold text-dark-950 shadow-[0_0_15px_rgba(0,255,136,0.2)] hover:shadow-[0_0_20px_rgba(0,255,136,0.4)] hover:scale-[1.01] transition-all focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-neon-green focus:ring-offset-dark-950 disabled:opacity-70 disabled:hover:scale-100 disabled:cursor-not-allowed overflow-hidden"
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                aria-pressed={showPassword}
+                className="absolute right-2 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-xl text-zinc-500 transition-colors hover:bg-white/5 hover:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-emerald-400/50"
               >
-                {loading ? (
-                  <>
-                    <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-dark-950" fill="none" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                    </svg>
-                    <span>Entrando...</span>
-                  </>
-                ) : (
-                  <span>Entrar</span>
-                )}
+                {showPassword ? <EyeOff className="h-[18px] w-[18px]" /> : <Eye className="h-[18px] w-[18px]" />}
               </button>
             </div>
-          </form>
+          </div>
 
-          {/* Card de Testes para Ambiente Local / Homologação */}
-          {isDev && (
-            <div className="mt-5 p-3.5 bg-blue-950/40 border border-blue-500/30 rounded-xl text-left">
-              <div className="flex items-center justify-between text-blue-400 font-bold text-xs mb-2">
-                <span className="flex items-center gap-1.5 uppercase tracking-wider text-[11px]">
-                  🧪 Modo de Acesso Livre (Testes)
-                </span>
-                <button
-                  type="button"
-                  onClick={handleAutofillDemo}
-                  className="text-[10px] bg-blue-600 hover:bg-blue-500 text-white font-semibold px-2 py-0.5 rounded transition cursor-pointer"
-                >
-                  Preencher
-                </button>
-              </div>
-              <div className="text-slate-300 font-mono text-[11px] space-y-1">
-                <div>E-mail: <span className="text-white font-semibold">admin@futcrm.test</span></div>
-                <div>Senha: <span className="text-white font-semibold">FutCRM@2026</span></div>
-              </div>
-              <div className="mt-2 text-[10px] text-slate-400 leading-tight">
-                Acesso Super Admin com navegação irrestrita por todas as abas e simulador de planos.
-              </div>
-            </div>
-          )}
+          <button
+            type="submit"
+            disabled={loading}
+            className="mt-1 inline-flex min-h-[48px] sm:min-h-[52px] w-full items-center justify-center gap-2.5 rounded-2xl border border-emerald-300/40 bg-gradient-to-r from-emerald-500 via-green-500 to-emerald-400 text-base font-extrabold uppercase tracking-[0.12em] text-zinc-950 shadow-[0_0_24px_rgba(16,185,129,0.4)] transition-all duration-200 hover:-translate-y-0.5 hover:from-emerald-400 hover:to-emerald-300 hover:shadow-[0_0_36px_rgba(16,185,129,0.58)] focus:outline-none focus:ring-2 focus:ring-emerald-300 focus:ring-offset-2 focus:ring-offset-black active:translate-y-0 disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60 disabled:shadow-none"
+          >
+            {loading ? (
+              <>
+                <span className="h-5 w-5 animate-spin rounded-full border-2 border-zinc-950/30 border-t-zinc-950" />
+                <span>Entrando...</span>
+              </>
+            ) : (
+              <>
+                <LogIn className="h-5 w-5" strokeWidth={2.5} />
+                Entrar
+              </>
+            )}
+          </button>
+        </form>
 
-          <div className="mt-6 text-center">
-            <span className="text-sm text-gray-500">Novo por aqui? </span>
+        <div className="relative mt-5 border-t border-zinc-800/80 pt-4 text-center">
+          <p className="text-sm text-zinc-400">
+            Não tem uma conta?{' '}
             <Link
               to="/register"
-              className="text-sm font-medium text-neon-green hover:text-[#00d070] transition-colors underline-offset-4 hover:underline"
+              className="font-extrabold text-emerald-300 underline-offset-4 transition-colors hover:text-emerald-200 hover:underline focus:outline-none focus:ring-2 focus:ring-emerald-400/50"
             >
-              Criar conta
+              Cadastre-se
             </Link>
-          </div>
+          </p>
         </div>
       </div>
     </div>

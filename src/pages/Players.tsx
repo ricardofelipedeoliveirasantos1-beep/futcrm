@@ -258,12 +258,6 @@ const Players: React.FC = () => {
             <h2 className="text-xl md:text-2xl font-black text-white uppercase tracking-tight">Gestão de Jogadores</h2>
             <p className="text-xs md:text-sm text-slate-400">Gerencie o plantel do seu time.</p>
           </div>
-          <div className="flex items-center gap-2 self-start sm:self-auto">
-            <span className="px-3 py-1 rounded-xl bg-neon-cyan/10 border border-neon-cyan/40 text-neon-cyan font-black text-xs uppercase tracking-wider shadow-[0_0_8px_rgba(0,240,255,0.15)] flex items-center gap-1.5">
-              <i className="fa-solid fa-futbol text-xs"></i>
-              Modalidade: {activeFormat.toUpperCase()}
-            </span>
-          </div>
         </div>
 
       {/* BOTÃO NOVO JOGADOR ALINHADO À DIREITA */}

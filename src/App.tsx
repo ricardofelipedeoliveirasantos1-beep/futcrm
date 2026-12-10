@@ -12,12 +12,12 @@ import ProtectedRoute from './components/ProtectedRoute';
 import PremiumGuard from './components/PremiumGuard';
 import SubscriptionGuard from './components/SubscriptionGuard';
 import SuperAdminGuard from './components/SuperAdminGuard';
+import MasterPanel from './pages/MasterPanel';
 
 // Dashboard Pages
 import Dashboard from './pages/Dashboard';
 import Players from './pages/Players';
 import Matches from './pages/Matches';
-import Statistics from './pages/Statistics';
 import History from './pages/History';
 import Ranking from './pages/Ranking';
 import MonthlyPayments from './pages/MonthlyPayments';
@@ -29,7 +29,7 @@ import AuthCallback from './pages/AuthCallback';
 import VerifyPhone from './pages/VerifyPhone';
 
 // Admin Pages
-import SuperAdminPage from './pages/admin/SuperAdminPage';
+
 
 import { Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from './store/AuthContext';
@@ -65,67 +65,66 @@ const App: React.FC = () => {
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/auth/callback" element={<AuthCallback />} />
-        <Route path="/verify-phone" element={<RequireAuth><VerifyPhone /></RequireAuth>} />
+        <Route path="/verify-phone" element={<SubscriptionGuard><RequireAuth><VerifyPhone /></RequireAuth></SubscriptionGuard>} />
 
         {/* Organization Onboarding (Requires Auth) */}
         <Route
           path="/onboarding"
           element={
-            <RequireAuth>
-              <Onboarding />
-            </RequireAuth>
+            <SubscriptionGuard>
+              <RequireAuth>
+                <Onboarding />
+              </RequireAuth>
+            </SubscriptionGuard>
           }
         />
         <Route path="/create-org" element={<Navigate to="/onboarding" replace />} />
         <Route
           path="/select-org"
           element={
-            <RequireAuth>
-              <SelectOrganization />
-            </RequireAuth>
+            <SubscriptionGuard>
+              <RequireAuth>
+                <SelectOrganization />
+              </RequireAuth>
+            </SubscriptionGuard>
           }
         />
 
         {/* Protected Dashboard Routes (Requires Auth and active Org) */}
         <Route element={<ProtectedRoute />}>
-          <Route path="/" element={<Navigate to="/dashboard" replace />} />
-          <Route path="/subscription-expired" element={<SubscriptionExpiredPage />} />
-          <Route
-            element={
-              <SubscriptionGuard>
-                <MainLayout>
-                  <Outlet />
-                </MainLayout>
-              </SubscriptionGuard>
-            }
-          >
-            <Route path="dashboard" element={<Dashboard />} />
-            <Route path="players" element={<Players />} />
-            <Route path="matches" element={<Matches />} />
-            <Route path="statistics" element={<Statistics />} />
-            <Route path="history" element={<History />} />
-            <Route path="settings" element={<Settings />} />
+          <Route element={<SubscriptionGuard><Outlet /></SubscriptionGuard>}>
+            <Route path="/" element={<Navigate to="/dashboard" replace />} />
+            <Route path="/subscription-expired" element={<SubscriptionExpiredPage />} />
+            <Route element={<MainLayout><Outlet /></MainLayout>}>
+              <Route path="dashboard" element={<Dashboard />} />
+              <Route path="players" element={<Players />} />
+              <Route path="matches" element={<Matches />} />
+              <Route path="statistics" element={<Navigate to="/dashboard" replace />} />
+              <Route path="history" element={<History />} />
+              <Route path="settings" element={<Settings />} />
 
-            {/* Premium Routes */}
-            <Route
-              element={
-                <PremiumGuard>
-                  <Outlet />
-                </PremiumGuard>
-              }
-            >
-              <Route path="ranking" element={<Ranking />} />
-              <Route path="monthly" element={<MonthlyPayments />} />
-              <Route path="finance" element={<Finance />} />
-              <Route path="notices" element={<Notices />} />
-              <Route path="reports" element={<Navigate to="/dashboard" replace />} />
+              {/* Premium Routes */}
+              <Route
+                element={
+                  <PremiumGuard>
+                    <Outlet />
+                  </PremiumGuard>
+                }
+              >
+                <Route path="ranking" element={<Ranking />} />
+                <Route path="monthly" element={<MonthlyPayments />} />
+                <Route path="finance" element={<Finance />} />
+                <Route path="notices" element={<Notices />} />
+                <Route path="reports" element={<Navigate to="/dashboard" replace />} />
+              </Route>
             </Route>
           </Route>
         </Route>
 
-        {/* Super Admin Routes */}
+        {/* Painel Master Independente (Exclusivo Super Admin) */}
         <Route element={<SuperAdminGuard />}>
-          <Route path="/super-admin" element={<SuperAdminPage />} />
+          <Route path="/master" element={<MasterPanel />} />
+          <Route path="/super-admin" element={<Navigate to="/master" replace />} />
         </Route>
 
         {/* Fallback */}

@@ -27,7 +27,7 @@ const ProtectedRoute: React.FC = () => {
   // (A menos que seja Super ADM, que pode ir direto para o painel /super-admin)
   if (organizations.length === 0) {
     if (isSuperAdmin) {
-      return <Navigate to="/super-admin" replace />;
+      return <Navigate to="/master" replace />;
     }
     return <Navigate to="/onboarding" replace />;
   }
@@ -38,7 +38,7 @@ const ProtectedRoute: React.FC = () => {
       switchOrganization(organizations[0].organization_id);
     } else {
       if (isSuperAdmin) {
-        return <Navigate to="/super-admin" replace />;
+        return <Navigate to="/master" replace />;
       }
       return <Navigate to="/select-org" replace />;
     }

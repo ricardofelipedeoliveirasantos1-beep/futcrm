@@ -1,29 +1,14 @@
-import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useState } from 'react';
 import { Navigate, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../store/AuthContext';
 import { supabase } from '../lib/supabase';
-
-const isDevEnvironment = () => {
-  return (
-    import.meta.env.DEV ||
-    (typeof window !== 'undefined' &&
-      (window.location.hostname === 'localhost' ||
-        window.location.hostname === '127.0.0.1' ||
-        window.location.hostname.endsWith('.localhost')))
-  );
-};
-
-const isSupabaseConfigured = () => {
-  const url = import.meta.env.VITE_SUPABASE_URL || '';
-  const key = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
-  return url !== '' && key !== '' && url.includes('supabase');
-};
+import { SUPER_ADMIN_EMAIL } from './TrialExpiredPaywall';
 
 const SuperAdminGuard: React.FC = () => {
-  const { user, loading: authLoading, isDemoAuth } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  
+
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
   const [checkLoading, setCheckLoading] = useState(true);
 
@@ -31,23 +16,6 @@ const SuperAdminGuard: React.FC = () => {
     let isMounted = true;
 
     async function checkAdmin() {
-      // 1. Suporte imediato ao Modo de Testes / Super Admin Demo
-      if (isDevEnvironment() && (isDemoAuth || user?.id === 'demo-super-admin-id')) {
-        if (isMounted) {
-          setIsAdmin(true);
-          setCheckLoading(false);
-        }
-        return;
-      }
-
-      if (!isSupabaseConfigured()) {
-        if (isMounted) {
-          setCheckLoading(false);
-          setIsAdmin(false);
-        }
-        return;
-      }
-
       if (!user) {
         if (isMounted) {
           setCheckLoading(false);
@@ -56,36 +24,26 @@ const SuperAdminGuard: React.FC = () => {
         return;
       }
 
+      const isMasterEmail = user.email?.trim().toLowerCase() === SUPER_ADMIN_EMAIL;
+      if (isMasterEmail) {
+        if (isMounted) setIsAdmin(true);
+        if (isMounted) setCheckLoading(false);
+        return;
+      }
+
       try {
         const { data: rpcData, error: rpcError } = await supabase.rpc('is_platform_admin');
-
-        console.log('[ADMIN RPC DEBUG][SuperAdminGuard]', {
-          data: rpcData,
-          error: rpcError?.message ?? null,
-          code: rpcError?.code ?? null,
-          hint: rpcError?.hint ?? null,
-          details: rpcError?.details ?? null
-        });
-
         if (rpcError) {
-          console.error("Erro ao verificar admin na rota protegida:", rpcError);
-          if (isMounted) {
-            setIsAdmin(false);
-          }
+          console.error('Erro ao verificar admin na rota protegida:', rpcError);
+          if (isMounted) setIsAdmin(false);
         } else {
-          if (isMounted) {
-            setIsAdmin(rpcData === true);
-          }
+          if (isMounted) setIsAdmin(rpcData === true);
         }
       } catch (err) {
-        console.error("Exceção na verificação de admin na rota protegida:", err);
-        if (isMounted) {
-          setIsAdmin(false);
-        }
+        console.error('Excecao na verificacao de admin na rota protegida:', err);
+        if (isMounted) setIsAdmin(false);
       } finally {
-        if (isMounted) {
-          setCheckLoading(false);
-        }
+        if (isMounted) setCheckLoading(false);
       }
     }
 
@@ -96,7 +54,7 @@ const SuperAdminGuard: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [user, authLoading, isDemoAuth]);
+  }, [user, authLoading]);
 
   if (authLoading || checkLoading) {
     return (
@@ -106,7 +64,7 @@ const SuperAdminGuard: React.FC = () => {
     );
   }
 
-  if (!user && (isSupabaseConfigured() || isDemoAuth)) {
+  if (!user) {
     return <Navigate to="/login" state={{ from: location.pathname }} replace />;
   }
 
@@ -116,7 +74,7 @@ const SuperAdminGuard: React.FC = () => {
         <div className="text-red-500 text-6xl mb-4"><i className="fa-solid fa-shield-halved"></i></div>
         <h1 className="text-white text-2xl font-bold mb-2">Acesso não autorizado</h1>
         <p className="text-slate-400 mb-6">Você não possui permissão para acessar esta área.</p>
-        <button 
+        <button
           onClick={() => navigate('/')}
           className="bg-primary hover:bg-primary-hover text-white px-6 py-2 rounded-lg font-medium transition-colors"
         >

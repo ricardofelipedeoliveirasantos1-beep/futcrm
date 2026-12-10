@@ -605,7 +605,7 @@ const Matches: React.FC = () => {
       id: `match-${Date.now()}`,
       date: new Date().toISOString(),
       location: 'Arena Ouro Preto',
-      format: state.currentFormat,
+      format: activeFormat,
       status: 'in_progress',
       totalPlayers: confirmedPlayers.length,
       diaristasCount,
@@ -626,7 +626,7 @@ const Matches: React.FC = () => {
       currentActiveMatchStats: newMatchStats
     });
 
-    navigate('/statistics');
+    navigate('/dashboard');
   };
 
   // Auxiliares de exibição para montagem manual
@@ -652,11 +652,11 @@ const Matches: React.FC = () => {
           <p className="text-xs text-slate-400">Monte as equipes para a partida atual.</p>
         </div>
         <div className="flex flex-col items-end gap-1 select-none">
-          <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Modalidade</span>
-          <div className="px-3.5 py-1.5 rounded-xl bg-dark-950 border border-neon-cyan/50 shadow-[0_0_12px_rgba(0,240,255,0.18)] flex items-center gap-1.5">
+          <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Modalidade Escolhida</span>
+          <div className="px-3.5 py-1.5 rounded-xl bg-dark-950 border border-neon-cyan/60 shadow-[0_0_12px_rgba(0,240,255,0.22)] flex items-center gap-1.5">
             <span className="text-xs">⚽</span>
             <span className="text-xs font-black text-neon-cyan tracking-wider uppercase">
-              {activeFormat.toUpperCase()}
+              {activeFormat === 'Fut5' ? 'FUT5 (5v5)' : activeFormat === 'Fut11' ? 'FUT11 (Campo)' : 'FUT7 (Society)'}
             </span>
           </div>
         </div>
@@ -733,7 +733,6 @@ const Matches: React.FC = () => {
                   const isDiarista = !isGoleiro && p.category?.toLowerCase() === 'diarista';
                   const isMensalista = !isGoleiro && p.category?.toLowerCase() === 'mensalista';
                   const posColor = posColors[p.position?.toLowerCase() || 'goleiro'] || 'text-slate-400';
-                  const isDevTest = p.id.startsWith('dev-player');
                   
                   return (
                     <div 
@@ -749,7 +748,6 @@ const Matches: React.FC = () => {
                         <div>
                           <div className="flex items-center gap-1.5">
                             <span className="font-bold text-white">{p.name.split(' ')[0]}</span>
-                            {isDevTest && <span className="text-[9px] bg-white/10 text-white/50 px-1.5 py-0.5 rounded-md font-bold uppercase tracking-wider">Teste</span>}
                           </div>
                           <div className="flex items-center gap-1 mt-0.5 text-[11px]">
                             <span className={clsx("capitalize font-bold", posColor)}>{getPositionLabel(p.position)}</span>

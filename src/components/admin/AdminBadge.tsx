@@ -23,7 +23,7 @@ const variantStyles: Record<BadgeVariant, { bg: string; text: string; border: st
     border: 'border-blue-500/35',
     shadow: 'shadow-[0_0_8px_rgba(59,130,246,0.12)]',
     icon: <Star className="w-3.5 h-3.5 text-blue-400 shrink-0" />,
-    defaultLabel: 'BÁSICO',
+    defaultLabel: 'PREMIUM',
   },
   active: {
     bg: 'bg-green-500/10',

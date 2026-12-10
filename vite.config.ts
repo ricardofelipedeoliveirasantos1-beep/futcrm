@@ -154,18 +154,17 @@ export default defineConfig(({ mode }) => {
                   const updatedOrg = orgs[0];
 
                   // 7. Atualizar ou criar a assinatura no Supabase usando service_role
-                  const subUpsertResponse = await fetch(
-                    `${supabaseUrl}/rest/v1/subscriptions`,
+                  const subPatchResponse = await fetch(
+                    `${supabaseUrl}/rest/v1/subscriptions?organization_id=eq.${organizationId}`,
                     {
-                      method: 'POST',
+                      method: 'PATCH',
                       headers: {
                         'Authorization': `Bearer ${serviceRoleKey}`,
                         'apikey': serviceRoleKey,
                         'Content-Type': 'application/json',
-                        'Prefer': 'resolution=merge-duplicates,return=representation'
+                        'Prefer': 'return=representation'
                       },
                       body: JSON.stringify({
-                        organization_id: organizationId,
                         status: 'trial',
                         current_period_end: trialEndsAt,
                         plan_type: plan
@@ -173,9 +172,29 @@ export default defineConfig(({ mode }) => {
                     }
                   );
 
-                  if (!subUpsertResponse.ok) {
-                    const subErrText = await subUpsertResponse.text();
-                    console.warn('Aviso: falha ao atualizar tabela subscriptions:', subErrText);
+                  if (subPatchResponse.ok) {
+                    const subs = await subPatchResponse.json() as any[];
+                    if (!subs || subs.length === 0) {
+                      // Se não havia registro em subscriptions, faz o POST
+                      await fetch(
+                        `${supabaseUrl}/rest/v1/subscriptions`,
+                        {
+                          method: 'POST',
+                          headers: {
+                            'Authorization': `Bearer ${serviceRoleKey}`,
+                            'apikey': serviceRoleKey,
+                            'Content-Type': 'application/json',
+                            'Prefer': 'return=representation'
+                          },
+                          body: JSON.stringify({
+                            organization_id: organizationId,
+                            status: 'trial',
+                            current_period_end: trialEndsAt,
+                            plan_type: plan
+                          })
+                        }
+                      );
+                    }
                   }
 
                   // 8. Responder com a organização atualizada
@@ -196,6 +215,10 @@ export default defineConfig(({ mode }) => {
           });
         }
       }
-    ]
+    ],
+    server: {
+      host: '0.0.0.0',
+      port: 5173
+    }
   }
 })

@@ -5,8 +5,7 @@ import AdminBadge, { type BadgeVariant } from './AdminBadge'
 import { supabase } from '../../lib/supabase'
 
 interface SupportModuleProps {
-  isDemo?: boolean
-  tickets: SupportTicket[]
+    tickets: SupportTicket[]
   onTicketUpdate: (tickets: SupportTicket[]) => void
   formatDate: (date: string) => string
 }
@@ -18,7 +17,6 @@ const SMART_REPLIES = [
 ]
 
 const SupportModule = ({
-  isDemo = true,
   tickets,
   onTicketUpdate,
   formatDate,
@@ -58,56 +56,42 @@ const SupportModule = ({
 
     setIsSending(true)
     try {
-      if (isDemo) {
-        // Fallback for demo mode
-        const newMessage: SupportTicketMessage = {
-          id: Math.random().toString(),
-          ticket_id: selectedTicket.id,
-          sender_type: 'admin',
-          message: replyText,
-          is_automatic: false,
-          created_at: new Date().toISOString()
-        }
-        
-        const updatedTickets = tickets.map(t => {
-          if (t.id === selectedTicket.id) {
-            const currentMessages = t.messages || [{
-              id: 'initial',
-              ticket_id: t.id,
-              sender_type: 'client',
-              message: t.message,
-              is_automatic: false,
-              created_at: t.created_at
-            }]
-            return {
-              ...t,
-              status: 'in_progress' as const,
-              updated_at: new Date().toISOString(),
-              messages: [...currentMessages, newMessage]
-            }
-          }
-          return t
-        })
-        onTicketUpdate(updatedTickets)
-      } else {
-        // Real Supabase call
-        const { error } = await supabase.rpc('add_support_message', {
-          p_ticket_id: selectedTicket.id,
-          p_sender_type: 'admin',
-          p_message: replyText,
-          p_is_automatic: false,
-          p_new_status: 'in_progress'
-        })
-        
-        if (error) throw error
-
-        // Refetch tickets
-        const { data } = await supabase.rpc('get_admin_support_tickets_v2', { p_limit: 100 })
-        if (data) {
-          onTicketUpdate(data as SupportTicket[])
-        }
+      const newMessage: SupportTicketMessage = {
+        id: `msg-${Date.now()}`,
+        ticket_id: selectedTicket.id,
+        sender_type: 'admin',
+        message: replyText.trim(),
+        is_automatic: false,
+        created_at: new Date().toISOString()
       }
+
+      const updatedTickets = tickets.map(t => {
+        if (t.id === selectedTicket.id) {
+          const currentMessages = t.messages || [{
+            id: 'initial',
+            ticket_id: t.id,
+            sender_type: 'client',
+            message: t.message,
+            is_automatic: false,
+            created_at: t.created_at
+          }]
+          return {
+            ...t,
+            messages: [...currentMessages, newMessage],
+            status: 'in_progress' as const,
+            updated_at: new Date().toISOString()
+          }
+        }
+        return t
+      })
+      onTicketUpdate(updatedTickets)
       setReplyText('')
+
+      // Refetch tickets
+      const { data } = await supabase.rpc('get_admin_support_tickets_v2', { p_limit: 100 })
+      if (data) {
+        onTicketUpdate(data as SupportTicket[])
+      }
     } catch (err) {
       console.error('Error sending message:', err)
       alert('Erro ao enviar mensagem.')
@@ -118,15 +102,7 @@ const SupportModule = ({
 
   const handleStatusChange = async (ticketId: string, newStatus: string) => {
     try {
-      if (isDemo) {
-        const updatedTickets = tickets.map(t =>
-          t.id === ticketId
-            ? { ...t, status: newStatus as SupportTicket['status'], updated_at: new Date().toISOString() }
-            : t
-        )
-        onTicketUpdate(updatedTickets)
-      } else {
-        if (newStatus === 'resolved') {
+      if (newStatus === 'resolved') {
           const { error } = await supabase.rpc('resolve_support_ticket', {
             p_ticket_id: ticketId,
             p_resolution_note: 'Resolvido pelo admin',
@@ -146,10 +122,9 @@ const SupportModule = ({
           if (error) throw error
         }
 
-        const { data } = await supabase.rpc('get_admin_support_tickets_v2', { p_limit: 100 })
-        if (data) {
-          onTicketUpdate(data as SupportTicket[])
-        }
+      const { data } = await supabase.rpc('get_admin_support_tickets_v2', { p_limit: 100 })
+      if (data) {
+        onTicketUpdate(data as SupportTicket[])
       }
     } catch (err) {
       console.error('Error changing status:', err)

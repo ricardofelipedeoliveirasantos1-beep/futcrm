@@ -13,20 +13,22 @@ import {
   X,
   LayoutDashboard,
   Users,
-  PlaySquare,
-  BarChart3,
+  Swords,
   History as HistoryIcon,
   Trophy,
   CalendarCheck,
-  DollarSign,
+  Wallet,
   Bell,
+  FileSpreadsheet,
   Settings as SettingsIcon,
   Lock,
-  FileText,
+  Crown,
+  LogIn,
 } from 'lucide-react';
 import clsx from 'clsx';
 import MobileNavbar from './MobileNavbar';
-import PremiumFeatureModal from '../PremiumFeatureModal';
+import { SUPER_ADMIN_EMAIL } from '../TrialExpiredPaywall';
+
 
 interface MainLayoutProps {
   children: React.ReactNode;
@@ -34,17 +36,69 @@ interface MainLayoutProps {
 
 const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
   const { state, updateState } = useAppContext();
-  const { signOut } = useAuth();
-  const { currentOrganization, effectivePremiumAccess, isSuperAdmin, simulationMode, setSimulationMode } = useOrganization();
+  const { user, signOut } = useAuth();
+  const { currentOrganization, effectivePremiumAccess, isSuperAdmin, simulationMode, setSimulationMode, role } = useOrganization();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [isPremiumModalOpen, setIsPremiumModalOpen] = useState(false);
+  const [isCrownMenuOpen, setIsCrownMenuOpen] = useState(false);
+
   const navigate = useNavigate();
   const location = useLocation();
+  const mainRef = useRef<HTMLElement | null>(null);
 
-  // Fecha o menu lateral automaticamente ao navegar ou mudar de rota
+  // Fecha menus automaticamente ao navegar ou mudar de rota
   useEffect(() => {
     setIsSidebarOpen(false);
+    setIsCrownMenuOpen(false);
   }, [location.pathname]);
+
+  useEffect(() => {
+    if (!isSidebarOpen) return;
+
+    const body = document.body;
+    const main = mainRef.current;
+    const previousOverflow = body.style.overflow;
+    const previousPosition = body.style.position;
+    const previousTop = body.style.top;
+    const previousWidth = body.style.width;
+    const previousMainOverflow = main?.style.overflow ?? '';
+    const scrollY = window.scrollY;
+    const mainScrollTop = main?.scrollTop ?? 0;
+
+    body.style.position = 'fixed';
+    body.style.top = `-${scrollY}px`;
+    body.style.width = '100%';
+    body.style.overflow = 'hidden';
+    body.dataset.sidebarOpen = 'true';
+    if (main) main.style.overflow = 'hidden';
+
+    const preventBackgroundMovement = (event: TouchEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target?.closest?.('[data-sidebar-scroll]')) {
+        event.preventDefault();
+      }
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIsSidebarOpen(false);
+    };
+
+    document.addEventListener('touchmove', preventBackgroundMovement, { passive: false });
+    document.addEventListener('keydown', handleEscape);
+
+    return () => {
+      document.removeEventListener('touchmove', preventBackgroundMovement);
+      document.removeEventListener('keydown', handleEscape);
+      body.style.overflow = previousOverflow;
+      body.style.position = previousPosition;
+      body.style.top = previousTop;
+      body.style.width = previousWidth;
+      delete body.dataset.sidebarOpen;
+      if (main) {
+        main.style.overflow = previousMainOverflow;
+        main.scrollTop = mainScrollTop;
+      }
+      window.scrollTo(0, scrollY);
+    };
+  }, [isSidebarOpen]);
 
   // Reset and fetch derived state when organization or format changes
   const activeFormat: MatchFormat = (currentOrganization?.game_format as MatchFormat) || 'Fut7';
@@ -124,22 +178,22 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
     updateState({ role: state.role === 'ADM' ? 'Membro' : 'ADM' });
   };
 
-  const baseNavLinks = [
+    const baseNavLinks = [
     { to: '/dashboard', Icon: LayoutDashboard, label: 'Dashboard' },
     { to: '/players', Icon: Users, label: 'Jogadores' },
-    { to: '/matches', Icon: PlaySquare, label: 'Partida' },
-    { to: '/statistics', Icon: BarChart3, label: 'Estatísticas' },
+    { to: '/matches', Icon: Swords, label: 'Partida' },
     { to: '/history', Icon: HistoryIcon, label: 'Histórico' },
     { to: '/ranking', Icon: Trophy, label: 'Ranking' },
     { to: '/monthly', Icon: CalendarCheck, label: 'Mensalidade' },
-    { to: '/finance', Icon: DollarSign, label: 'Financeiro' },
+    { to: '/finance', Icon: Wallet, label: 'Financeiro' },
     { to: '/notices', Icon: Bell, label: 'Avisos' },
-    { to: '/reports', Icon: FileText, label: 'Relatórios' },
+    { to: '/reports', Icon: FileSpreadsheet, label: 'Relatórios' },
     { to: '/settings', Icon: SettingsIcon, label: 'Configurações' },
   ];
 
-  const navLinks = isSuperAdmin
-    ? [{ to: '/super-admin', Icon: Shield, label: 'Super Admin' }, ...baseNavLinks]
+  const isMaster = user?.email?.toLowerCase() === SUPER_ADMIN_EMAIL;
+  const navLinks = isMaster
+    ? [{ to: '/super-admin', Icon: Crown, label: 'Painel Master' }, ...baseNavLinks]
     : baseNavLinks;
 
   return (
@@ -201,55 +255,130 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
       )}
 
       {/* TOPBAR */}
-      <header className="bg-dark-900 border-b border-white/10 h-16 px-4 flex justify-between items-center sticky top-0 z-50 shrink-0">
+      <header className="bg-dark-900 border-b border-white/10 h-16 px-4 flex justify-between items-center sticky top-0 z-50 shrink-0 relative">
+        {/* LADO ESQUERDO: Apenas o menu hambúrguer */}
         <button
-          onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-          className="w-10 h-10 bg-dark-800 rounded-xl flex items-center justify-center text-slate-200 neon-btn-cyan cursor-pointer"
+          type="button"
+          aria-label={isSidebarOpen ? 'Fechar menu lateral' : 'Abrir menu lateral'}
+          aria-expanded={isSidebarOpen}
+          aria-controls="menu-lateral"
+          onClick={() => {
+            setIsSidebarOpen((open) => !open);
+            setIsCrownMenuOpen(false);
+          }}
+          className="w-10 h-10 bg-dark-800 rounded-xl flex items-center justify-center text-slate-200 neon-btn-cyan cursor-pointer shrink-0"
+          title="Menu Lateral"
         >
           {isSidebarOpen ? <X size={20} /> : <Menu size={20} />}
         </button>
 
-        <div className="flex-1 text-center flex items-center justify-center gap-3">
-          <h1 className="text-xl font-black text-white uppercase tracking-wider">
-            Fut<span className="text-primary">CRM</span>
-          </h1>
-          <span 
-            title={`Modalidade ativa: ${activeFormat.toUpperCase()}`}
-            className="px-2.5 py-0.5 rounded-lg bg-neon-cyan/10 border border-neon-cyan/40 text-neon-cyan text-[11px] font-black tracking-wider uppercase flex items-center gap-1 shadow-[0_0_8px_rgba(0,240,255,0.15)]"
-          >
-            ⚽ {activeFormat.toUpperCase()}
-          </span>
+        {/* CENTRO: APENAS A LOGO CIRCULAR DO RACHA */}
+        <div className="flex-1 flex items-center justify-center">
+          {currentOrganization?.logo_url ? (
+            <img
+              src={currentOrganization.logo_url}
+              alt={currentOrganization.name || 'Logo do Racha'}
+              className="w-11 h-11 rounded-full object-cover border-2 border-neon-cyan/70 shadow-[0_0_15px_rgba(0,240,255,0.4)] shrink-0 bg-dark-950 cursor-pointer hover:scale-105 transition-transform"
+              title={currentOrganization.name}
+            />
+          ) : (
+            <div 
+              title={currentOrganization?.name || 'Racha FC'}
+              className="w-11 h-11 rounded-full bg-gradient-to-br from-dark-800 to-dark-950 border-2 border-neon-cyan/60 flex items-center justify-center text-neon-cyan shadow-[0_0_15px_rgba(0,240,255,0.3)] shrink-0 font-black text-base uppercase cursor-pointer hover:scale-105 transition-transform"
+            >
+              {currentOrganization?.name ? currentOrganization.name.substring(0, 2).toUpperCase() : '⚽'}
+            </div>
+          )}
         </div>
 
-        <div className="flex items-center gap-2">
-          {currentOrganization && (
-            <span className="hidden lg:inline-block text-xs font-bold text-amber-300 bg-amber-500/10 border border-amber-500/20 px-2.5 py-1 rounded-lg truncate max-w-[140px]">
-              {currentOrganization.name}
-            </span>
-          )}
+        {/* LADO DIREITO: APENAS A COROA DO ADMINISTRADOR */}
+        <div className="relative shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              setIsCrownMenuOpen(!isCrownMenuOpen);
+              setIsSidebarOpen(false);
+            }}
+            title="Administrador do Racha (Clique para opções de conta)"
+            className="w-11 h-11 rounded-xl bg-gradient-to-br from-amber-500/20 via-yellow-500/10 to-amber-500/20 border border-yellow-500/50 flex items-center justify-center shadow-[0_0_15px_rgba(234,179,8,0.3)] hover:scale-105 hover:border-yellow-400 transition-all cursor-pointer"
+          >
+            <Crown className="w-6 h-6 text-yellow-400 drop-shadow-[0_0_8px_rgba(234,179,8,0.9)] animate-pulse" />
+          </button>
 
-          <button
-            onClick={toggleRole}
-            className="bg-dark-800 text-neon-green border border-neon-green/40 px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-2 shadow-[0_0_8px_rgba(0,255,136,0.2)] cursor-pointer"
-          >
-            <Shield size={14} /> <span>Perfil: {state.role}</span>
-          </button>
-          <button
-            onClick={handleLogout}
-            className="bg-dark-800 text-neon-red border border-neon-red/40 px-3 py-1.5 rounded-xl font-bold text-xs flex items-center justify-center shadow-[0_0_8px_rgba(255,0,85,0.2)] cursor-pointer"
-            title="Sair"
-          >
-            <LogOut size={14} />
-          </button>
+          {/* DROPDOWN MENU DA COROA AO CLICAR */}
+          {isCrownMenuOpen && (
+            <div className="absolute right-0 top-14 w-64 bg-dark-900 border border-amber-500/30 rounded-2xl shadow-2xl p-4 z-50 backdrop-blur-xl animate-fadeIn space-y-3">
+              <div className="flex items-center gap-3 pb-3 border-b border-white/10">
+                <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
+                  <Crown className="w-5 h-5 text-yellow-400" />
+                </div>
+                <div className="overflow-hidden">
+                  <span className="text-xs font-black text-yellow-400 uppercase tracking-wider block">
+                    {role === 'proprietario' ? 'Proprietário ADM' : 'Administrador'}
+                  </span>
+                  <span className="text-[11px] text-slate-300 truncate block font-medium">
+                    {user?.email || 'adm@racha.com'}
+                  </span>
+                  <span className="text-[10px] text-slate-400 truncate block font-bold">
+                    {currentOrganization?.name || 'Seu Time'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-1.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsCrownMenuOpen(false);
+                    toggleRole();
+                  }}
+                  className="w-full text-left px-3 py-2 rounded-xl bg-dark-800 hover:bg-dark-700 text-xs font-bold text-slate-200 flex items-center justify-between transition cursor-pointer"
+                >
+                  <span className="flex items-center gap-2">
+                    <Shield className="w-4 h-4 text-neon-green" />
+                    <span>Visão Perfil: {state.role}</span>
+                  </span>
+                  <span className="text-[10px] text-neon-green uppercase font-black">Alternar</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsCrownMenuOpen(false);
+                    navigate('/select-org');
+                  }}
+                  className="w-full text-left px-3 py-2 rounded-xl bg-dark-800 hover:bg-dark-700 text-xs font-bold text-slate-200 flex items-center gap-2 transition cursor-pointer"
+                >
+                  <LogIn className="w-4 h-4 text-neon-cyan" />
+                  <span>Trocar de Racha / Time</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsCrownMenuOpen(false);
+                    handleLogout();
+                  }}
+                  className="w-full text-left px-3 py-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 text-xs font-black border border-red-500/30 flex items-center gap-2 transition cursor-pointer"
+                >
+                  <LogOut className="w-4 h-4 text-red-400" />
+                  <span>Sair da Conta (Logout)</span>
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </header>
 
       <div className="flex flex-1 overflow-hidden relative">
         {/* SIDEBAR */}
         <aside
+          id="menu-lateral"
           aria-label="Menu Lateral"
+          data-sidebar-scroll
+          style={{ WebkitOverflowScrolling: 'touch' }}
           className={clsx(
-            'fixed md:static inset-y-0 left-0 z-50 h-full w-64 bg-dark-950/95 backdrop-blur-xl border-r border-white/5 p-3 flex flex-col gap-1 overflow-y-auto transition-transform duration-300 ease-out will-change-transform shadow-2xl md:shadow-none',
+            'fixed inset-y-0 left-0 z-[100] flex h-[100dvh] max-h-[100dvh] w-[min(86vw,320px)] flex-col gap-1 overflow-y-auto overscroll-contain border-r border-white/10 bg-[#0B0E14]/95 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] shadow-[20px_0_60px_rgba(0,0,0,0.7)] backdrop-blur-2xl transition-transform duration-300 ease-out will-change-transform md:static md:z-auto md:h-full md:w-64 md:pb-3 md:pt-3 md:shadow-none',
             isSidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
           )}
         >
@@ -266,17 +395,11 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
                 )}
                 <NavLink
                   to={showLock ? '#' : link.to}
-                  onClick={(e) => {
-                    setIsSidebarOpen(false);
-                    if (showLock) {
-                      e.preventDefault();
-                      setIsPremiumModalOpen(true);
-                    }
-                  }}
+                  onClick={() => { setIsSidebarOpen(false); }}
                   className={({ isActive }) => {
                     const active = isActive && !showLock;
                     return clsx(
-                      'group relative w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-bold transition-all duration-200 active:scale-[0.98]',
+                      'group relative flex min-h-[46px] w-full shrink-0 items-center justify-between rounded-xl px-3 py-2.5 text-sm font-bold transition-all duration-200 active:scale-[0.98]',
                       showLock 
                         ? 'text-slate-500 cursor-not-allowed hover:bg-dark-800/30'
                         : active
@@ -323,24 +446,31 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
         {/* OVERLAY MOBILE */}
         {isSidebarOpen && (
           <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 md:hidden transition-opacity duration-300 animate-fadeIn"
+            role="presentation"
+            className="fixed inset-0 z-[90] bg-black/70 backdrop-blur-sm md:hidden"
             onClick={() => setIsSidebarOpen(false)}
           />
         )}
 
         {/* MAIN CONTENT */}
-        <main className="flex-1 overflow-y-auto bg-dark-950 relative z-0 scroll-smooth p-4 pb-28 md:pb-4">
+        <main ref={mainRef} className="relative z-0 flex-1 overflow-y-auto bg-dark-950 p-4 pb-28 scroll-smooth md:pb-4">
           {children}
         </main>
       </div>
 
       {/* MOBILE BOTTOM NAVBAR */}
-      <MobileNavbar onOpenPremiumModal={() => setIsPremiumModalOpen(true)} />
+      <MobileNavbar />
 
-      <PremiumFeatureModal 
-        isOpen={isPremiumModalOpen} 
-        onClose={() => setIsPremiumModalOpen(false)} 
-      />
+      {isMaster && (
+        <button
+          type="button"
+          onClick={() => navigate('/super-admin')}
+          className="md:hidden fixed bottom-24 right-4 z-40 inline-flex min-h-[44px] items-center gap-2 rounded-full border border-amber-400/60 bg-zinc-950/95 px-4 text-[11px] font-black uppercase tracking-wider text-amber-300 shadow-[0_0_18px_rgba(251,191,36,0.25)] backdrop-blur-xl"
+        >
+          <Crown className="h-4 w-4" />
+          Painel Master
+        </button>
+      )}
     </div>
   );
 };

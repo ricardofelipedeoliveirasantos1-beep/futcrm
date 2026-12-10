@@ -1,147 +1,152 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useCallback, useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
-import { ShieldCheck, CheckCircle, AlertCircle } from 'lucide-react';
+import { AlertCircle, CheckCircle, RefreshCw, ShieldCheck } from 'lucide-react';
 import { getAuthErrorMessage } from '../utils/authErrors';
+import { formatPhoneBR, phoneToE164 } from '../utils/registration';
+
+interface SignupState {
+  signup?: boolean;
+  userId?: string;
+  email?: string;
+  phone?: string;
+  password?: string;
+}
 
 const VerifyPhone: React.FC = () => {
-  const [step, setStep] = useState<1 | 2>(1);
-  const [phoneInput, setPhoneInput] = useState('');
+  const location = useLocation();
+  const navigate = useNavigate();
+  const state = (location.state ?? {}) as SignupState;
+  const isSignup = state.signup === true;
+
+  const [phoneInput, setPhoneInput] = useState(state.phone ? formatPhoneBR(state.phone.replace('+55', '')) : '');
   const [otp, setOtp] = useState('');
   const [loading, setLoading] = useState(false);
+  const [sending, setSending] = useState(isSignup);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [resendCountdown, setResendCountdown] = useState(0);
-  const navigate = useNavigate();
+
+  const sendSignupCode = useCallback(async () => {
+    if (!state.email || !state.phone) {
+      setError('Dados de cadastro perdidos. Recarregue a pÃ¡gina e tente novamente.');
+      setSending(false);
+      return;
+    }
+    setSending(true);
+    setError(null);
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke('send-sms-code', {
+        body: { email: state.email, phone: state.phone },
+      });
+      if (invokeError) throw invokeError;
+      if (data?.error) throw new Error(data.error);
+      setResendCountdown(60);
+      setSuccessMsg('CÃ³digo enviado por SMS. Expira em 5 minutos.');
+    } catch (err: any) {
+      console.error('[VERIFY_PHONE] Falha ao enviar SMS:', err);
+      setError(err?.message || 'NÃ£o foi possÃ­vel enviar o SMS. Tente novamente.');
+    } finally {
+      setSending(false);
+    }
+  }, [state.email, state.phone]);
 
   useEffect(() => {
-    // Check if user is logged in
+    if (isSignup) sendSignupCode();
+
     const checkUser = async () => {
+      if (isSignup) return;
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) {
         navigate('/login', { replace: true });
         return;
       }
-      if (user.phone_confirmed_at) {
-        navigate('/auth/callback', { replace: true });
-      }
+      if (user.phone_confirmed_at) navigate('/auth/callback', { replace: true });
     };
     checkUser();
-  }, [navigate]);
+  }, [navigate, isSignup, sendSignupCode]);
 
   useEffect(() => {
     let timer: any;
     if (resendCountdown > 0) {
-      timer = setInterval(() => {
-        setResendCountdown((prev) => prev - 1);
-      }, 1000);
+      timer = setInterval(() => setResendCountdown((prev) => Math.max(0, prev - 1)), 1000);
     }
     return () => clearInterval(timer);
   }, [resendCountdown]);
 
-  const handlePhoneMask = (val: string) => {
-    let v = val.replace(/\D/g, '');
-    if (v.length > 11) v = v.slice(0, 11);
-    if (v.length > 2) {
-      v = `(${v.substring(0, 2)}) ${v.substring(2)}`;
-    }
-    if (v.length > 9) {
-      v = `${v.substring(0, 10)}-${v.substring(10)}`;
-    }
-    setPhoneInput(v);
-  };
-
-  const getE164Phone = (val: string) => {
-    const digits = val.replace(/\D/g, '');
-    if (digits.length === 11) {
-      return `+55${digits}`;
-    }
-    return null;
-  };
-
-  const handleSendSms = async (e: React.FormEvent) => {
+  const handleVerifySignup = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
-    setError(null);
-    setSuccessMsg(null);
-
-    const e164 = getE164Phone(phoneInput);
-    if (!e164) {
-      setError('Formato inválido. Use (DD) 9XXXX-XXXX');
-      setLoading(false);
+    if (otp.length !== 4) {
+      setError('Digite os 4 dÃ­gitos recebidos por SMS.');
       return;
     }
-
+    if (!state.userId || !state.email || !state.phone) {
+      setError('Dados de cadastro perdidos. Recarregue a pÃ¡gina.');
+      return;
+    }
+    setLoading(true);
+    setError(null);
     try {
-      const { error: updateError } = await supabase.auth.updateUser({
-        phone: e164
+      const { data, error: invokeError } = await supabase.functions.invoke('verify-sms-code', {
+        body: { userId: state.userId, email: state.email, phone: state.phone, code: otp },
       });
-
-      if (updateError) throw updateError;
-      
-      setStep(2);
-      setResendCountdown(60);
+      if (invokeError) throw invokeError;
+      if (data?.error) throw new Error(data.error);
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: state.email,
+        password: state.password ?? '',
+      });
+      if (signInError) throw signInError;
+      setSuccessMsg('Celular confirmado com sucesso!');
+      setTimeout(() => navigate('/auth/callback', { replace: true }), 800);
     } catch (err: any) {
-      console.error(err);
-      setError(getAuthErrorMessage(err) || 'Erro ao enviar SMS. Tente novamente.');
+      console.error('[VERIFY_PHONE] Falha ao validar cÃ³digo:', err);
+      setError(err?.message || 'CÃ³digo invÃ¡lido ou expirado.');
+      setOtp('');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleVerifyOtp = async (e: React.FormEvent) => {
+  const handleLegacySendSms = async (e: React.FormEvent) => {
     e.preventDefault();
+    const e164 = phoneToE164(phoneInput);
+    if (!e164) {
+      setError('Formato invÃ¡lido. Use (DD) 9XXXX-XXXX');
+      return;
+    }
     setLoading(true);
     setError(null);
-
-    if (otp.length < 6) {
-      setError('O código deve ter 6 dígitos.');
-      setLoading(false);
-      return;
-    }
-
-    const e164 = getE164Phone(phoneInput);
-    if (!e164) {
-      setError('Número de celular perdido. Recarregue a página.');
-      setLoading(false);
-      return;
-    }
-
     try {
-      const { error: verifyError } = await supabase.auth.verifyOtp({
-        phone: e164,
-        token: otp,
-        type: 'phone_change'
-      });
-
-      if (verifyError) throw verifyError;
-
-      // Renew session / user to get the latest phone_confirmed_at
-      const { data: { user }, error: userError } = await supabase.auth.getUser();
-      if (userError || !user) throw userError || new Error('Usuário não encontrado');
-
-      if (!user.phone_confirmed_at || user.phone !== e164) {
-        throw new Error('Confirmação pendente ou divergente. Tente novamente em instantes.');
-      }
-
-      // Chama a RPC para adicionar o telefone validado ao histórico (se cliente antigo)
-      try {
-        await supabase.rpc('register_verified_trial_phone');
-      } catch (rpcError) {
-        // Log interno sem interromper fluxo do front (segurança fail-closed no backend)
-        console.error('Falha não crítica no registro antifraude local:', rpcError);
-      }
-
-      setSuccessMsg('Celular confirmado com sucesso!');
-      
-      // Delay to show success message before redirect
-      setTimeout(() => {
-        navigate('/auth/callback', { replace: true });
-      }, 1500);
-      
+      const { error: updateError } = await supabase.auth.updateUser({ phone: e164 });
+      if (updateError) throw updateError;
+      setResendCountdown(60);
+      setSuccessMsg('CÃ³digo enviado por SMS.');
     } catch (err: any) {
       console.error(err);
-      setError(getAuthErrorMessage(err) || 'Código inválido ou expirado.');
+      setError(getAuthErrorMessage(err) || 'Erro ao enviar SMS.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleLegacyVerify = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const e164 = phoneToE164(phoneInput);
+    if (!e164 || otp.length < 6) {
+      setError('Informe o celular e o cÃ³digo de 6 dÃ­gitos.');
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const { error: verifyError } = await supabase.auth.verifyOtp({ phone: e164, token: otp, type: 'phone_change' });
+      if (verifyError) throw verifyError;
+      setSuccessMsg('Celular confirmado com sucesso!');
+      setTimeout(() => navigate('/auth/callback', { replace: true }), 800);
+    } catch (err: any) {
+      console.error(err);
+      setError(getAuthErrorMessage(err) || 'CÃ³digo invÃ¡lido ou expirado.');
     } finally {
       setLoading(false);
     }
@@ -149,155 +154,110 @@ const VerifyPhone: React.FC = () => {
 
   const handleResend = async () => {
     if (resendCountdown > 0) return;
-    setLoading(true);
-    setError(null);
-    setSuccessMsg(null);
-
-    const e164 = getE164Phone(phoneInput);
+    if (isSignup) {
+      await sendSignupCode();
+      return;
+    }
+    const e164 = phoneToE164(phoneInput);
     if (!e164) return;
-
+    setLoading(true);
     try {
-      const { error: resendError } = await supabase.auth.resend({
-        type: 'phone_change',
-        phone: e164
-      });
-
+      const { error: resendError } = await supabase.auth.resend({ type: 'phone_change', phone: e164 });
       if (resendError) throw resendError;
-      
-      setSuccessMsg('Novo código enviado por SMS.');
       setResendCountdown(60);
+      setSuccessMsg('Novo cÃ³digo enviado por SMS.');
     } catch (err: any) {
-      console.error(err);
-      setError(getAuthErrorMessage(err) || 'Erro ao reenviar SMS.');
+      setError(getAuthErrorMessage(err) || 'NÃ£o foi possÃ­vel reenviar o cÃ³digo.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-[#050508] flex items-center justify-center p-6 text-white font-sans overflow-hidden relative">
+    <div className="min-h-screen bg-[#050508] flex items-center justify-center p-6 text-white font-sans relative overflow-hidden">
       <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-96 h-96 bg-primary/10 rounded-full blur-[140px] pointer-events-none" />
-      
       <div className="max-w-md w-full bg-slate-950 border border-slate-800 p-8 rounded-2xl shadow-2xl relative z-10">
         <div className="w-14 h-14 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 mx-auto mb-6">
-          <ShieldCheck className="w-8 h-8" />
+          <ShieldCheck className="w-7 h-7" />
         </div>
-        
-        {step === 1 ? (
-          <>
-            <h2 className="text-2xl font-black text-center mb-2 uppercase tracking-tight text-emerald-400">
-              Confirme seu celular
-            </h2>
-            <p className="text-sm text-slate-300 mb-6 text-center leading-relaxed">
-              Para liberar seu período gratuito, confirme um número de celular válido.
-            </p>
 
-            <form onSubmit={handleSendSms} className="space-y-4">
-              {error && (
-                <div className="bg-red-500/10 border border-red-500/30 text-red-400 p-3 rounded-lg text-sm text-center flex items-center justify-center gap-2">
-                  <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                  <span>{error}</span>
-                </div>
-              )}
+        <h2 className="text-2xl font-black text-center mb-2 uppercase tracking-tight text-emerald-400">
+          {isSignup ? 'Confirme seu celular' : 'Alterar celular'}
+        </h2>
+        <p className="text-sm text-slate-300 mb-6 text-center leading-relaxed">
+          {isSignup
+            ? `Enviamos um cÃ³digo de 4 dÃ­gitos para ${state.phone}.`
+            : 'Confirme um nÃºmero vÃ¡lido para vincular Ã  sua conta.'}
+        </p>
 
-              <div>
-                <label className="block text-sm font-medium text-slate-300 mb-1.5">Celular</label>
-                <div className="relative flex">
-                  <div className="flex-shrink-0 inline-flex items-center px-4 py-2.5 rounded-l-xl border border-r-0 border-white/10 bg-dark-800/80 text-sm font-medium text-slate-400">
-                    +55 Brasil
-                  </div>
-                  <input
-                    type="tel"
-                    required
-                    value={phoneInput}
-                    onChange={(e) => handlePhoneMask(e.target.value)}
-                    placeholder="(82) 99999-9999"
-                    className="block w-full rounded-none rounded-r-xl border border-white/10 bg-dark-800/50 py-2.5 px-3 text-white placeholder-slate-600 focus:border-neon-cyan focus:ring-1 focus:ring-neon-cyan focus:bg-dark-800 transition-all text-sm"
-                  />
-                </div>
-              </div>
+        {error && (
+          <div className="bg-red-500/10 border border-red-500/30 text-red-400 p-3 rounded-lg text-sm text-center flex items-center justify-center gap-2 mb-4">
+            <AlertCircle className="w-4 w-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+        {successMsg && (
+          <div className="bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 p-3 rounded-lg text-sm text-center flex items-center justify-center gap-2 mb-4">
+            <CheckCircle className="w-4 w-4 shrink-0" />
+            <span>{successMsg}</span>
+          </div>
+        )}
 
-              <button
-                type="submit"
-                disabled={loading || phoneInput.length < 14}
-                className="w-full mt-4 py-3 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold text-sm uppercase tracking-wider transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-              >
-                {loading ? 'Processando...' : 'ENVIAR CÓDIGO'}
-              </button>
-            </form>
-          </>
+        {isSignup ? (
+          <form onSubmit={handleVerifySignup} className="space-y-4">
+            <input
+              type="text"
+              inputMode="numeric"
+              required
+              maxLength={4}
+              value={otp}
+              onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
+              placeholder="0000"
+              className="block w-full text-center tracking-[0.5em] text-2xl font-mono rounded-xl border border-white/10 bg-dark-800/50 py-3 px-3 text-white placeholder-slate-700 focus:border-neon-cyan focus:ring-1 focus:ring-neon-cyan"
+            />
+            <button
+              type="submit"
+              disabled={loading || sending || otp.length !== 4}
+              className="w-full py-3 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold text-sm uppercase tracking-wider disabled:opacity-50"
+            >
+              {loading ? 'Validando...' : 'CONFIRMAR CÃ“DIGO'}
+            </button>
+            <button
+              type="button"
+              onClick={handleResend}
+              disabled={resendCountdown > 0 || sending}
+              className="w-full text-sm text-slate-400 hover:text-white disabled:opacity-50"
+            >
+              {resendCountdown > 0 ? `Reenviar em ${resendCountdown}s` : 'REENVIAR CÃ“DIGO'}
+            </button>
+          </form>
         ) : (
-          <>
-            <h2 className="text-2xl font-black text-center mb-2 uppercase tracking-tight text-emerald-400">
-              Digite o código recebido por SMS
-            </h2>
-            <p className="text-sm text-slate-300 mb-6 text-center leading-relaxed">
-              Enviamos um código para o número <span className="font-bold text-white">{phoneInput}</span>
-            </p>
-
-            <form onSubmit={handleVerifyOtp} className="space-y-4">
-              {error && (
-                <div className="bg-red-500/10 border border-red-500/30 text-red-400 p-3 rounded-lg text-sm text-center flex items-center justify-center gap-2">
-                  <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                  <span>{error}</span>
-                </div>
-              )}
-
-              {successMsg && (
-                <div className="bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 p-3 rounded-lg text-sm text-center flex items-center justify-center gap-2">
-                  <CheckCircle className="w-4 h-4 flex-shrink-0" />
-                  <span>{successMsg}</span>
-                </div>
-              )}
-
-              <div>
-                <input
-                  type="text"
-                  required
-                  maxLength={6}
-                  value={otp}
-                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
-                  placeholder="000000"
-                  className="block w-full text-center tracking-widest text-2xl font-mono rounded-xl border border-white/10 bg-dark-800/50 py-3 px-3 text-white placeholder-slate-700 focus:border-neon-cyan focus:ring-1 focus:ring-neon-cyan focus:bg-dark-800 transition-all"
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={loading || otp.length < 6 || !!successMsg}
-                className="w-full mt-2 py-3 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold text-sm uppercase tracking-wider transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-              >
-                {loading ? 'Verificando...' : 'CONFIRMAR CÓDIGO'}
-              </button>
-            </form>
-
-            <div className="mt-6 flex flex-col items-center gap-3">
-              <button
-                type="button"
-                onClick={handleResend}
-                disabled={loading || resendCountdown > 0 || !!successMsg}
-                className="text-sm text-slate-400 hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed font-medium"
-              >
-                {resendCountdown > 0 
-                  ? `Aguarde ${resendCountdown}s para reenviar` 
-                  : 'REENVIAR CÓDIGO'}
-              </button>
-              
-              <button
-                type="button"
-                onClick={() => {
-                  setOtp('');
-                  setError(null);
-                  setSuccessMsg(null);
-                  setStep(1);
-                }}
-                disabled={loading || !!successMsg}
-                className="text-xs text-slate-500 hover:text-slate-300 transition-colors underline"
-              >
-                Trocar número de celular
-              </button>
-            </div>
-          </>
+          <form onSubmit={(e) => (otp.length >= 6 ? handleLegacyVerify(e) : handleLegacySendSms(e))} className="space-y-4">
+            <input
+              type="tel"
+              value={phoneInput}
+              onChange={(e) => setPhoneInput(formatPhoneBR(e.target.value))}
+              placeholder="(82) 99999-9999"
+              className="block w-full rounded-xl border border-white/10 bg-dark-800/50 py-3 px-3 text-white placeholder-slate-600 focus:border-neon-cyan focus:ring-1 focus:ring-neon-cyan"
+            />
+            <input
+              type="text"
+              inputMode="numeric"
+              maxLength={6}
+              value={otp}
+              onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
+              placeholder="CÃ³digo recebido"
+              className="block w-full text-center tracking-[0.3em] rounded-xl border border-white/10 bg-dark-800/50 py-3 px-3 text-white placeholder-slate-600 focus:border-neon-cyan focus:ring-1 focus:ring-neon-cyan"
+            />
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full py-3 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold text-sm uppercase tracking-wider disabled:opacity-50 flex items-center justify-center gap-2"
+            >
+              {loading ? <RefreshCw className="h-4 w-4 animate-spin" /> : null}
+              {otp.length >= 6 ? 'CONFIRMAR CÃ“DIGO' : 'ENVIAR CÃ“DIGO'}
+            </button>
+          </form>
         )}
       </div>
     </div>

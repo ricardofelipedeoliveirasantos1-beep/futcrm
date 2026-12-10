@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../store/AuthContext';
@@ -15,18 +15,7 @@ import type {
   AdminAlert, AuditLogEntry, SupportTicket,
   PlatformNotification, SystemHealthItem, AdminGoal
 } from '../../types/admin';
-import {
-  DEMO_ORGANIZATIONS,
-  DEMO_USERS,
-  DEMO_TRANSACTIONS,
-  DEMO_METRICS,
-  DEMO_ALERTS,
-  DEMO_AUDIT_LOGS,
-  DEMO_SUPPORT_TICKETS,
-  DEMO_NOTIFICATIONS,
-  DEMO_SYSTEM_HEALTH,
-  DEMO_GOALS,
-} from '../../data/adminDemoData';
+
 
 import PeriodFilter from '../../components/admin/PeriodFilter';
 import UsageMetrics from '../../components/admin/UsageMetrics';
@@ -70,7 +59,7 @@ const SuperAdminPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Estados de busca / filtro / paginação
+  // Estados de busca / filtro / paginaÃƒÂ§ÃƒÂ£o
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [planFilter, setPlanFilter] = useState<string>('all');
@@ -79,7 +68,7 @@ const SuperAdminPage: React.FC = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
-  // Estado de detalhes e modais de ação
+  // Estado de detalhes e modais de aÃƒÂ§ÃƒÂ£o
   const [selectedOrg, setSelectedOrg] = useState<OrganizationAdmin | null>(null);
   const [isActionModalOpen, setIsActionModalOpen] = useState(false);
   const [actionType, setActionType] = useState<'change_plan' | 'extend_trial' | 'suspend' | 'reactivate' | 'cancel_sub' | null>(null);
@@ -87,22 +76,22 @@ const SuperAdminPage: React.FC = () => {
   const [actionPlan, setActionPlan] = useState<'basico' | 'premium'>('basico');
   const [actionLoading, setActionLoading] = useState(false);
 
-  const { isDemoAuth } = useAuth();
+
 
   // Estado de suporte
   const [supportTickets, setSupportTickets] = useState<SupportTicket[]>([]);
 
-  // Estado de auditoria, alertas, anúncios
-  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
+  // Estado de auditoria, alertas, anÃƒÂºncios
+  const [auditLogs, _setAuditLogs] = useState<AuditLogEntry[]>([]);
   const [alerts, setAlerts] = useState<AdminAlert[]>([]);
-  const [announcements, setAnnouncements] = useState<PlatformNotification[]>([]);
-  const [systemHealth, setSystemHealth] = useState<SystemHealthItem[]>([]);
-  const [goals, setGoals] = useState<AdminGoal[]>([]);
+  const [announcements, _setAnnouncements] = useState<PlatformNotification[]>([]);
+  const [systemHealth, _setSystemHealth] = useState<SystemHealthItem[]>([]);
+  const [goals, _setGoals] = useState<AdminGoal[]>([]);
 
-  // Estado de filtros por período
+  // Estado de filtros por perÃƒÂ­odo
   const [periodFilter, setPeriodFilter] = useState<string>('month');
 
-  // Efeito de carregamento dos dados (Demo vs Real)
+  // Efeito de carregamento dos dados
   useEffect(() => {
     async function loadData() {
       setLoading(true);
@@ -116,29 +105,14 @@ const SuperAdminPage: React.FC = () => {
       setAlerts([]);
       setSupportTickets([]);
 
-      // Se for modo de demonstração, carrega dataset de demonstração completo
-      if (isDemoAuth) {
-        setMetrics(DEMO_METRICS);
-        setOrganizations(DEMO_ORGANIZATIONS);
-        setUsers(DEMO_USERS);
-        setTransactions(DEMO_TRANSACTIONS);
-        setAlerts(DEMO_ALERTS);
-        setSupportTickets(DEMO_SUPPORT_TICKETS);
-        setAuditLogs(DEMO_AUDIT_LOGS);
-        setAnnouncements(DEMO_NOTIFICATIONS);
-        setSystemHealth(DEMO_SYSTEM_HEALTH);
-        setGoals(DEMO_GOALS);
-        setLoading(false);
-        return;
-      }
-
       // Carrega dados reais do Supabase
+
         try {
-          // 1. Métricas do Dashboard
+          // 1. MÃƒÂ©tricas do Dashboard
           const { data: metricsData, error: metricsErr } = await supabase.rpc('get_admin_dashboard_metrics');
           if (metricsErr) throw metricsErr;
           
-          // Ajusta formato de métricas caso o Supabase ainda não tenha MRR/Revenue calculados nas migrations anteriores
+          // Ajusta formato de mÃƒÂ©tricas caso o Supabase ainda nÃƒÂ£o tenha MRR/Revenue calculados nas migrations anteriores
           const formattedMetrics: DashboardMetrics = {
             total_users: metricsData.total_users || 0,
             total_organizations: metricsData.total_organizations || 0,
@@ -154,26 +128,26 @@ const SuperAdminPage: React.FC = () => {
             total_revenue: 0
           };
 
-          // 2. Organizações
+          // 2. OrganizaÃƒÂ§ÃƒÂµes
           const { data: orgsData, error: orgsErr } = await supabase.rpc('get_admin_organizations');
           if (orgsErr) throw orgsErr;
 
-          // 3. Usuários
+          // 3. UsuÃƒÂ¡rios
           const { data: usersData, error: usersErr } = await supabase.rpc('get_admin_users');
           if (usersErr) throw usersErr;
 
-          // 4. Transações e assinaturas (Tentativa de carregar das RPCs novas da Fase 3.2)
+          // 4. TransaÃƒÂ§ÃƒÂµes e assinaturas (Tentativa de carregar das RPCs novas da Fase 3.2)
           let transData: TransactionAdmin[] = [];
           try {
             const { data: tData, error: tErr } = await supabase.rpc('get_admin_transactions');
             if (!tErr && tData) {
               transData = tData as TransactionAdmin[];
             }
-          } catch (tError) {
-            console.warn("RPC get_admin_transactions não executada no Supabase ainda. Usando array vazio.");
+          } catch (_tError) {
+            console.warn("RPC get_admin_transactions nÃƒÂ£o executada no Supabase ainda. Usando array vazio.");
           }
 
-          // Calcula MRR com base nos planos de organizações reais ativas
+          // Calcula MRR com base nos planos de organizaÃƒÂ§ÃƒÂµes reais ativas
           let calculatedMRR = 0;
           if (orgsData) {
             orgsData.forEach((o: any) => {
@@ -184,7 +158,7 @@ const SuperAdminPage: React.FC = () => {
           }
           formattedMetrics.mrr = calculatedMRR;
 
-          // Soma receita de transações reais pagas
+          // Soma receita de transaÃƒÂ§ÃƒÂµes reais pagas
           let calculatedRevenue = 0;
           transData.forEach((t) => {
             if (t.status === 'paid') {
@@ -219,11 +193,11 @@ const SuperAdminPage: React.FC = () => {
               }));
               setAlerts(mappedAlerts);
             } else {
-              // Nenhum alerta real ainda — limpar mocks para não enganar o admin
+              // Nenhum alerta real ainda Ã¢â‚¬â€ limpar mocks para nÃƒÂ£o enganar o admin
               setAlerts([]);
             }
           } catch {
-            console.warn('RPC get_admin_alerts não disponível ainda. Migration 13 pendente.');
+            console.warn('RPC get_admin_alerts nÃƒÂ£o disponÃƒÂ­vel ainda. Migration 13 pendente.');
           }
 
           // 6. Tickets de suporte reais com mensagens
@@ -237,32 +211,17 @@ const SuperAdminPage: React.FC = () => {
               setSupportTickets([]);
             }
           } catch {
-            console.warn('RPC get_admin_support_tickets_v2 não disponível ainda. Migration 15 pendente.');
+            console.warn('RPC get_admin_support_tickets_v2 nÃƒÂ£o disponÃƒÂ­vel ainda. Migration 15 pendente.');
             setSupportTickets([]);
           }
 
         } catch (err: any) {
-          console.error(err);
-          const isDev = import.meta.env.DEV || (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'));
-          if (isDev) {
-            console.warn('Fallback para dados de demonstração devido à ausência das RPCs de produção.');
-            setMetrics(DEMO_METRICS);
-            setOrganizations(DEMO_ORGANIZATIONS);
-            setUsers(DEMO_USERS);
-            setTransactions(DEMO_TRANSACTIONS);
-            setAlerts(DEMO_ALERTS);
-            setSupportTickets(DEMO_SUPPORT_TICKETS);
-            setAuditLogs(DEMO_AUDIT_LOGS);
-            setAnnouncements(DEMO_NOTIFICATIONS);
-            setSystemHealth(DEMO_SYSTEM_HEALTH);
-            setGoals(DEMO_GOALS);
-          } else {
-            setError('Não foi possível carregar os dados administrativos reais. Verifique as migrations.');
-          }
+          console.error('Erro ao carregar dados do Super Admin:', err);
+          setError(err.message || 'Erro ao carregar dados.');
         } finally {
           setLoading(false);
         }
-      }
+    }
 
     loadData();
   }, []);
@@ -283,7 +242,7 @@ const SuperAdminPage: React.FC = () => {
     }
   };
 
-  // Processamento e filtragem de organizações
+  // Processamento e filtragem de organizaÃƒÂ§ÃƒÂµes
   const filteredOrganizations = organizations
     .filter(org => {
       let effectiveStatus = org.subscription_status;
@@ -321,51 +280,17 @@ const SuperAdminPage: React.FC = () => {
       return sortOrder === 'asc' ? comparison : -comparison;
     });
 
-  // Paginação
+  // PaginaÃƒÂ§ÃƒÂ£o
   const totalPages = Math.ceil(filteredOrganizations.length / itemsPerPage);
   const paginatedOrgs = filteredOrganizations.slice(
     (currentPage - 1) * itemsPerPage,
     currentPage * itemsPerPage
   );
 
-  // Executar Ações Administrativas (Demo vs Real)
+  // Executar AÃƒÂ§ÃƒÂµes Administrativas (Demo vs Real)
   const executeAdminAction = async () => {
     if (!selectedOrg) return;
     setActionLoading(true);
-
-    // Modo de demonstração: simulação em memória
-    if (isDemoAuth) {
-      setTimeout(() => {
-        setOrganizations(prev =>
-          prev.map(org => {
-            if (org.organization_id !== selectedOrg.organization_id) return org;
-            if (actionType === 'change_plan') {
-              return { ...org, plan_type: actionPlan };
-            }
-            if (actionType === 'extend_trial') {
-              const curDate = org.trial_ends_at ? new Date(org.trial_ends_at) : new Date();
-              const newEnds = new Date(curDate.getTime() + actionDays * 86400000).toISOString();
-              return { ...org, trial_ends_at: newEnds, subscription_status: 'trial' };
-            }
-            if (actionType === 'suspend') {
-              return { ...org, subscription_status: 'past_due' };
-            }
-            if (actionType === 'reactivate') {
-              return { ...org, subscription_status: 'active', plan_type: actionPlan || org.plan_type };
-            }
-            if (actionType === 'cancel_sub') {
-              return { ...org, subscription_status: 'canceled' };
-            }
-            return org;
-          })
-        );
-        setActionLoading(false);
-        setIsActionModalOpen(false);
-        setActionType(null);
-        setSelectedOrg(null);
-      }, 100);
-      return;
-    }
 
     // Chamada das RPCs Reais no Supabase
       try {
@@ -409,9 +334,9 @@ const SuperAdminPage: React.FC = () => {
 
         if (success) {
           if (actionType === 'reactivate') {
-            console.log('Organização reativada com sucesso.');
+            console.log('OrganizaÃƒÂ§ÃƒÂ£o reativada com sucesso.');
           } else {
-            console.log('Ação realizada com sucesso!');
+            console.log('AÃƒÂ§ÃƒÂ£o realizada com sucesso!');
           }
           
           // Recarregar os dados a partir do Supabase como fonte da verdade
@@ -421,12 +346,12 @@ const SuperAdminPage: React.FC = () => {
               setOrganizations(orgsData as OrganizationAdmin[]);
             }
           } catch (e) {
-            console.error("Erro no refetch das organizações:", e);
+            console.error("Erro no refetch das organizaÃƒÂ§ÃƒÂµes:", e);
           }
 
           setActionLoading(false);
           
-          // Deferir o unmount do Modal e Drawer para evitar o crash de reconciliação do React (insertBefore no Node)
+          // Deferir o unmount do Modal e Drawer para evitar o crash de reconciliaÃƒÂ§ÃƒÂ£o do React (insertBefore no Node)
           setTimeout(() => {
             setIsActionModalOpen(false);
             setActionType(null);
@@ -435,10 +360,10 @@ const SuperAdminPage: React.FC = () => {
           
           return;
         } else {
-          console.error(`Erro na execução: ${errMessage || 'Ação falhou.'}`);
+          console.error(`Erro na execuÃƒÂ§ÃƒÂ£o: ${errMessage || 'AÃƒÂ§ÃƒÂ£o falhou.'}`);
         }
       } catch (err: any) {
-        console.error('Erro ao executar mutação no Supabase.', err);
+        console.error('Erro ao executar mutaÃƒÂ§ÃƒÂ£o no Supabase.', err);
       } finally {
         setActionLoading(false);
     }
@@ -454,12 +379,12 @@ const SuperAdminPage: React.FC = () => {
     return Math.round(val).toLocaleString('pt-BR');
   };
 
-  // Helper para formatar método de pagamento
+  // Helper para formatar mÃƒÂ©todo de pagamento
   const formatPaymentMethod = (method: string) => {
     switch(method) {
       case 'pix': return 'Pix';
-      case 'credit_card': return 'Crédito';
-      case 'debit_card': return 'Débito';
+      case 'credit_card': return 'CrÃƒÂ©dito';
+      case 'debit_card': return 'DÃƒÂ©bito';
       default: return method;
     }
   };
@@ -470,10 +395,10 @@ const SuperAdminPage: React.FC = () => {
     return new Date(isoStr).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
   };
 
-  // HELPER PARA CHART SVG CRESCIMENTO (Novas Orgs por Mês)
-  // Simulação de crescimento cumulativo nos últimos 6 meses
+  // HELPER PARA CHART SVG CRESCIMENTO (Novas Orgs por MÃƒÂªs)
+  // SimulaÃƒÂ§ÃƒÂ£o de crescimento cumulativo nos ÃƒÂºltimos 6 meses
   const renderGrowthChart = () => {
-    // Sem histórico real por enquanto, exibe vazio/zeros
+    // Sem histÃƒÂ³rico real por enquanto, exibe vazio/zeros
     const data = [0, 0, 0, 0, 0, 0];
     const months = ['Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago'];
     const height = 150;
@@ -505,10 +430,10 @@ const SuperAdminPage: React.FC = () => {
         <line x1={padding} y1={padding + chartHeight/2} x2={width - padding} y2={padding + chartHeight/2} stroke="rgba(255,255,255,0.05)" strokeDasharray="3" />
         <line x1={padding} y1={height - padding} x2={width - padding} y2={height - padding} stroke="rgba(255,255,255,0.1)" />
 
-        {/* Área Sombreada */}
+        {/* ÃƒÂrea Sombreada */}
         <polygon points={areaPoints} fill="url(#cyanGradient)" />
 
-        {/* Linha do Gráfico */}
+        {/* Linha do GrÃƒÂ¡fico */}
         <polyline fill="none" stroke="#00f0ff" strokeWidth="3" points={polylinePoints} className="drop-shadow-[0_0_6px_rgba(0,240,255,0.4)]" />
 
         {/* Pontos de Dados */}
@@ -523,9 +448,9 @@ const SuperAdminPage: React.FC = () => {
     );
   };
 
-  // HELPER PARA CHART SVG RECEITA (MRR Histórico)
+  // HELPER PARA CHART SVG RECEITA (MRR HistÃƒÂ³rico)
   const renderRevenueChart = () => {
-    // Sem histórico real por enquanto, exibe vazio/zeros
+    // Sem histÃƒÂ³rico real por enquanto, exibe vazio/zeros
     const data = [0, 0, 0, 0, 0, 0];
     const months = ['Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago'];
     const height = 150;
@@ -575,7 +500,7 @@ const SuperAdminPage: React.FC = () => {
     const basicoPercent = total > 0 ? (metrics.orgs_basico / total) * 100 : 0;
     const premiumPercent = total > 0 ? (metrics.orgs_premium / total) * 100 : 0;
 
-    // Circunferência de raio 35: 2 * pi * 35 = 219.9
+    // CircunferÃƒÂªncia de raio 35: 2 * pi * 35 = 219.9
     const r = 35;
     const circ = 2 * Math.PI * r;
     const basicoDash = (basicoPercent / 100) * circ;
@@ -591,7 +516,7 @@ const SuperAdminPage: React.FC = () => {
             strokeDashoffset="0"
             transform="rotate(-90 50 50)" 
           />
-          {/* Anel Básico */}
+          {/* Anel BÃƒÂ¡sico */}
           <circle cx="50" cy="50" r={r} fill="transparent" stroke="#64748b" strokeWidth="12" 
             strokeDasharray={`${basicoDash} ${circ - basicoDash}`} 
             strokeDashoffset={-premiumDash}
@@ -612,7 +537,7 @@ const SuperAdminPage: React.FC = () => {
           <div className="flex items-center gap-2">
             <span className="w-3 h-3 rounded-full bg-slate-500"></span>
             <div>
-              <p className="text-xs text-slate-400 font-medium">Básico</p>
+              <p className="text-xs text-slate-400 font-medium">BÃƒÂ¡sico</p>
               <p className="text-sm font-bold text-white">{metrics.orgs_basico} orgs ({Math.round(basicoPercent)}%)</p>
             </div>
           </div>
@@ -701,7 +626,7 @@ const SuperAdminPage: React.FC = () => {
             onClick={() => { setActiveTab('metrics'); setSelectedOrg(null); }}
             className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-colors ${activeTab === 'metrics' ? 'bg-primary text-white shadow-lg shadow-primary/20' : 'text-slate-400 hover:bg-slate-900 hover:text-white'}`}
           >
-            <BarChart3 className="w-5 h-5" /> Métricas
+            <BarChart3 className="w-5 h-5" /> MÃƒÂ©tricas
           </button>
           <button 
             onClick={() => { setActiveTab('alerts'); setSelectedOrg(null); }}
@@ -730,7 +655,7 @@ const SuperAdminPage: React.FC = () => {
             onClick={() => { setActiveTab('notifications'); setSelectedOrg(null); }}
             className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-colors ${activeTab === 'notifications' ? 'bg-primary text-white shadow-lg shadow-primary/20' : 'text-slate-400 hover:bg-slate-900 hover:text-white'}`}
           >
-            <Bell className="w-5 h-5" /> Notificações
+            <Bell className="w-5 h-5" /> NotificaÃƒÂ§ÃƒÂµes
           </button>
 
           <div className="pt-3 pb-1 px-4">
@@ -741,13 +666,13 @@ const SuperAdminPage: React.FC = () => {
             onClick={() => { setActiveTab('users'); setSelectedOrg(null); }}
             className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-colors ${activeTab === 'users' ? 'bg-primary text-white shadow-lg shadow-primary/20' : 'text-slate-400 hover:bg-slate-900 hover:text-white'}`}
           >
-            <Users className="w-5 h-5" /> Usuários
+            <Users className="w-5 h-5" /> UsuÃƒÂ¡rios
           </button>
           <button 
             onClick={() => { setActiveTab('settings'); setSelectedOrg(null); }}
             className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-colors ${activeTab === 'settings' ? 'bg-primary text-white shadow-lg shadow-primary/20' : 'text-slate-400 hover:bg-slate-900 hover:text-white'}`}
           >
-            <SettingsIcon className="w-5 h-5" /> Configurações
+            <SettingsIcon className="w-5 h-5" /> ConfiguraÃƒÂ§ÃƒÂµes
           </button>
         </nav>
 
@@ -772,7 +697,7 @@ const SuperAdminPage: React.FC = () => {
               <Search className="w-4 h-4 text-slate-500 mr-2" />
               <input 
                 type="text" 
-                placeholder="Buscar organização ou proprietário..." 
+                placeholder="Buscar organizaÃƒÂ§ÃƒÂ£o ou proprietÃƒÂ¡rio..." 
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="bg-transparent text-sm text-white focus:outline-none w-full"
@@ -782,7 +707,7 @@ const SuperAdminPage: React.FC = () => {
             <div className="flex items-center gap-4">
               {/* Painel de Teste de Planos */}
               <div className="flex items-center bg-slate-900 border border-slate-800 rounded-xl px-2 py-1 gap-1">
-                <span className="text-[10px] font-bold text-slate-400 mr-2 uppercase">🧪 Simulação:</span>
+                <span className="text-[10px] font-bold text-slate-400 mr-2 uppercase">Ã°Å¸Â§Âª SimulaÃƒÂ§ÃƒÂ£o:</span>
                 <button
                   onClick={() => setSimulationMode('basic')}
                   className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
@@ -791,7 +716,7 @@ const SuperAdminPage: React.FC = () => {
                       : 'text-slate-400 hover:text-white hover:bg-slate-800'
                   }`}
                 >
-                  Básico
+                  BÃƒÂ¡sico
                 </button>
                 <button
                   onClick={() => setSimulationMode('premium')}
@@ -815,7 +740,7 @@ const SuperAdminPage: React.FC = () => {
                 </button>
               </div>
 
-              {/* Botão de Atalho para o Painel do Cliente */}
+              {/* BotÃƒÂ£o de Atalho para o Painel do Cliente */}
               <button
                 onClick={() => navigate('/dashboard')}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-primary/10 hover:bg-primary/20 text-primary border border-primary/30 transition-colors shadow-sm cursor-pointer"
@@ -846,18 +771,18 @@ const SuperAdminPage: React.FC = () => {
                 style={{ backgroundColor: '#0f172a', color: '#fff' }}
               >
                 <option value="dashboard" style={{ backgroundColor: '#0f172a', color: '#fff' }}>Dashboard</option>
-                <option value="organizations" style={{ backgroundColor: '#0f172a', color: '#fff' }}>Organizações</option>
-                <option value="users" style={{ backgroundColor: '#0f172a', color: '#fff' }}>Usuários</option>
+                <option value="organizations" style={{ backgroundColor: '#0f172a', color: '#fff' }}>OrganizaÃƒÂ§ÃƒÂµes</option>
+                <option value="users" style={{ backgroundColor: '#0f172a', color: '#fff' }}>UsuÃƒÂ¡rios</option>
                 <option value="subscriptions" style={{ backgroundColor: '#0f172a', color: '#fff' }}>Assinaturas</option>
                 <option value="payments" style={{ backgroundColor: '#0f172a', color: '#fff' }}>Pagamentos</option>
                 <option value="trials" style={{ backgroundColor: '#0f172a', color: '#fff' }}>Trials</option>
                 <option value="cancelations" style={{ backgroundColor: '#0f172a', color: '#fff' }}>Cancelamentos</option>
-                <option value="metrics" style={{ backgroundColor: '#0f172a', color: '#fff' }}>Métricas</option>
+                <option value="metrics" style={{ backgroundColor: '#0f172a', color: '#fff' }}>MÃƒÂ©tricas</option>
                 <option value="alerts" style={{ backgroundColor: '#0f172a', color: '#fff' }}>Alertas</option>
                 <option value="audit" style={{ backgroundColor: '#0f172a', color: '#fff' }}>Auditoria</option>
                 <option value="support" style={{ backgroundColor: '#0f172a', color: '#fff' }}>Suporte</option>
-                <option value="notifications" style={{ backgroundColor: '#0f172a', color: '#fff' }}>Notificações</option>
-                <option value="settings" style={{ backgroundColor: '#0f172a', color: '#fff' }}>Configurações</option>
+                <option value="notifications" style={{ backgroundColor: '#0f172a', color: '#fff' }}>NotificaÃƒÂ§ÃƒÂµes</option>
+                <option value="settings" style={{ backgroundColor: '#0f172a', color: '#fff' }}>ConfiguraÃƒÂ§ÃƒÂµes</option>
               </select>
             </div>
             
@@ -882,17 +807,14 @@ const SuperAdminPage: React.FC = () => {
           <div className="bg-gradient-to-r from-blue-950/70 via-slate-900 to-indigo-950/70 border-t border-slate-800/80 px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-2">
               <span className="bg-blue-600 text-white font-black text-[10px] px-2 py-0.5 rounded uppercase tracking-wider shadow-sm">
-                SUPER ADMIN — MODO DE TESTES
+                SUPER ADMIN Ã¢â‚¬â€ MODO DE TESTES
               </span>
               <span className="text-slate-300 text-[11px] hidden sm:inline">
-                Acesso irrestrito a todas as 11 abas administrativas, simulação de planos e navegação livre.
+                Acesso irrestrito a todas as 11 abas administrativas, simulaÃƒÂ§ÃƒÂ£o de planos e navegaÃƒÂ§ÃƒÂ£o livre.
               </span>
             </div>
 
-            <div className="flex items-center gap-2 text-[11px]">
-              <span className="text-slate-400">Credenciais ativas:</span>
-              <span className="font-mono text-cyan-400 font-semibold">admin@futcrm.test</span>
-            </div>
+            
           </div>
         </header>
 
@@ -927,7 +849,7 @@ const SuperAdminPage: React.FC = () => {
                   <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-6">
                     <div className="bg-slate-950 border border-slate-900 rounded-xl p-4 sm:p-5 lg:p-6 relative overflow-hidden group hover:border-primary/45 transition-colors">
                       <div className="flex items-center justify-between mb-3 lg:mb-4">
-                        <span className="text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider">Usuários</span>
+                        <span className="text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider">UsuÃƒÂ¡rios</span>
                         <Users className="w-4 h-4 lg:w-5 lg:h-5 text-primary" />
                       </div>
                       <p className="text-xl sm:text-2xl lg:text-3xl font-black text-white">{formatInteger(metrics.total_users)}</p>
@@ -970,14 +892,14 @@ const SuperAdminPage: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Grid Secundário de Mini Cards */}
+                  {/* Grid SecundÃƒÂ¡rio de Mini Cards */}
                   <div className="grid grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3 lg:gap-4">
                     <div className="bg-slate-950 border border-slate-900 rounded-xl p-3 sm:p-4">
                       <p className="text-[9px] sm:text-[10px] font-bold text-slate-400 uppercase">Premium</p>
                       <p className="text-sm sm:text-lg font-extrabold text-yellow-400 mt-1">{formatInteger(metrics.orgs_premium)}</p>
                     </div>
                     <div className="bg-slate-950 border border-slate-900 rounded-xl p-3 sm:p-4">
-                      <p className="text-[9px] sm:text-[10px] font-bold text-slate-400 uppercase">Básico</p>
+                      <p className="text-[9px] sm:text-[10px] font-bold text-slate-400 uppercase">BÃƒÂ¡sico</p>
                       <p className="text-sm sm:text-lg font-extrabold text-blue-400 mt-1">{formatInteger(metrics.orgs_basico)}</p>
                     </div>
                     <div className="bg-slate-950 border border-slate-900 rounded-xl p-3 sm:p-4">
@@ -999,7 +921,7 @@ const SuperAdminPage: React.FC = () => {
                   </div>
 
 
-                  {/* Seção de Gráficos Nativos SVG */}
+                  {/* SeÃƒÂ§ÃƒÂ£o de GrÃƒÂ¡ficos Nativos SVG */}
                   <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-6">
                     <div className="bg-slate-950 border border-slate-900 rounded-xl p-4 sm:p-6 lg:col-span-2 space-y-4">
                       <h3 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
@@ -1007,11 +929,11 @@ const SuperAdminPage: React.FC = () => {
                       </h3>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 lg:gap-6 pt-4">
                         <div className="space-y-2">
-                          <p className="text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-widest text-center">Organizações Acumuladas</p>
+                          <p className="text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-widest text-center">OrganizaÃƒÂ§ÃƒÂµes Acumuladas</p>
                           {renderGrowthChart()}
                         </div>
                         <div className="space-y-2">
-                          <p className="text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-widest text-center">Evolução do MRR (R$)</p>
+                          <p className="text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-widest text-center">EvoluÃƒÂ§ÃƒÂ£o do MRR (R$)</p>
                           {renderRevenueChart()}
                         </div>
                       </div>
@@ -1027,9 +949,9 @@ const SuperAdminPage: React.FC = () => {
 
                   {/* Listas Compactas / Recent Activity */}
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 lg:gap-6">
-                    {/* Últimas Organizações */}
+                    {/* ÃƒÅ¡ltimas OrganizaÃƒÂ§ÃƒÂµes */}
                     <div className="bg-slate-950 border border-slate-900 rounded-xl p-4 sm:p-6">
-                      <h3 className="text-sm sm:text-base font-bold text-white mb-3 sm:mb-4">Organizações Recém-Criadas</h3>
+                      <h3 className="text-sm sm:text-base font-bold text-white mb-3 sm:mb-4">OrganizaÃƒÂ§ÃƒÂµes RecÃƒÂ©m-Criadas</h3>
                       <div className="divide-y divide-slate-900">
                         {organizations.slice(0, 4).map((org) => (
                           <div key={org.organization_id} className="py-3 flex items-center justify-between gap-3">
@@ -1046,15 +968,15 @@ const SuperAdminPage: React.FC = () => {
                       </div>
                     </div>
 
-                    {/* Últimos Pagamentos */}
+                    {/* ÃƒÅ¡ltimos Pagamentos */}
                     <div className="bg-slate-950 border border-slate-900 rounded-xl p-4 sm:p-6">
-                      <h3 className="text-sm sm:text-base font-bold text-white mb-3 sm:mb-4">Últimas Transações</h3>
+                      <h3 className="text-sm sm:text-base font-bold text-white mb-3 sm:mb-4">ÃƒÅ¡ltimas TransaÃƒÂ§ÃƒÂµes</h3>
                       <div className="divide-y divide-slate-900">
                         {transactions.slice(0, 4).map((tx) => (
                           <div key={tx.id} className="py-3 flex items-center justify-between gap-3">
                             <div className="min-w-0">
                               <p className="text-sm font-bold text-white truncate">{tx.organization_name}</p>
-                              <p className="text-xs text-slate-400">{formatPaymentMethod(tx.payment_method)} • {formatDate(tx.created_at)}</p>
+                              <p className="text-xs text-slate-400">{formatPaymentMethod(tx.payment_method)} Ã¢â‚¬Â¢ {formatDate(tx.created_at)}</p>
                             </div>
                             <div className="text-right shrink-0">
                               <p className="text-sm font-bold text-white">{formatCurrency(tx.amount)}</p>
@@ -1082,7 +1004,7 @@ const SuperAdminPage: React.FC = () => {
                         <p className="text-[10px] sm:text-xs text-slate-400">{filteredOrganizations.length} registros</p>
                       </div>
 
-                      {/* Controles de Filtro rápido */}
+                      {/* Controles de Filtro rÃƒÂ¡pido */}
                       <div className="flex flex-wrap items-center gap-2">
                         {activeTab === 'archived' && (
                           <div className="flex items-center bg-slate-900 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-slate-400">
@@ -1120,7 +1042,7 @@ const SuperAdminPage: React.FC = () => {
                             className="bg-slate-900 text-white focus:outline-none font-semibold cursor-pointer rounded px-1 py-0.5"
                           >
                             <option value="all">Planos</option>
-                            <option value="basico">Básico</option>
+                            <option value="basico">BÃƒÂ¡sico</option>
                             <option value="premium">Premium</option>
                           </select>
                         </div>
@@ -1130,7 +1052,7 @@ const SuperAdminPage: React.FC = () => {
                     <div className="hidden md:block">
                       <table className="w-full text-left border-collapse table-fixed">
 
-                        {/* ── ABA ATIVOS: Organização 22% | Proprietário 24% | Plano 18% | Status 18% | Membros 10% ── */}
+                        {/* Ã¢â€â‚¬Ã¢â€â‚¬ ABA ATIVOS: OrganizaÃƒÂ§ÃƒÂ£o 22% | ProprietÃƒÂ¡rio 24% | Plano 18% | Status 18% | Membros 10% Ã¢â€â‚¬Ã¢â€â‚¬ */}
                         {activeTab === 'organizations' && (
                           <colgroup>
                             <col className="w-[22%]" />
@@ -1141,7 +1063,7 @@ const SuperAdminPage: React.FC = () => {
                           </colgroup>
                         )}
 
-                        {/* ── ABA TRIALS: Organização 22% | Proprietário 22% | Cadastro 22% | Tempo 17% | Plano 17% ── */}
+                        {/* Ã¢â€â‚¬Ã¢â€â‚¬ ABA TRIALS: OrganizaÃƒÂ§ÃƒÂ£o 22% | ProprietÃƒÂ¡rio 22% | Cadastro 22% | Tempo 17% | Plano 17% Ã¢â€â‚¬Ã¢â€â‚¬ */}
                         {activeTab === 'trials' && (
                           <colgroup>
                             <col className="w-[22%]" />
@@ -1152,7 +1074,7 @@ const SuperAdminPage: React.FC = () => {
                           </colgroup>
                         )}
 
-                        {/* ── ABA ARQUIVADOS: Organização 22% | Proprietário 24% | Data 16% | Motivo 20% | Plano 18% ── */}
+                        {/* Ã¢â€â‚¬Ã¢â€â‚¬ ABA ARQUIVADOS: OrganizaÃƒÂ§ÃƒÂ£o 22% | ProprietÃƒÂ¡rio 24% | Data 16% | Motivo 20% | Plano 18% Ã¢â€â‚¬Ã¢â€â‚¬ */}
                         {activeTab === 'archived' && (
                           <colgroup>
                             <col className="w-[22%]" />
@@ -1163,13 +1085,13 @@ const SuperAdminPage: React.FC = () => {
                           </colgroup>
                         )}
 
-                        {/* ── CABEÇALHO PADRONIZADO ── */}
+                        {/* Ã¢â€â‚¬Ã¢â€â‚¬ CABEÃƒâ€¡ALHO PADRONIZADO Ã¢â€â‚¬Ã¢â€â‚¬ */}
                         <thead>
                           <tr className="bg-slate-900/40 border-b border-slate-900 text-[10px] font-semibold text-slate-400 uppercase tracking-tight">
                             <th className="py-2.5 px-2 sm:px-3 cursor-pointer hover:text-white whitespace-nowrap" onClick={() => handleSort('name')}>
-                              Organização <ArrowUpDown className="inline w-3 h-3 ml-0.5" />
+                              OrganizaÃƒÂ§ÃƒÂ£o <ArrowUpDown className="inline w-3 h-3 ml-0.5" />
                             </th>
-                            <th className="py-2.5 px-2 sm:px-3 whitespace-nowrap">Proprietário</th>
+                            <th className="py-2.5 px-2 sm:px-3 whitespace-nowrap">ProprietÃƒÂ¡rio</th>
 
                             {activeTab === 'organizations' && (
                               <>
@@ -1185,7 +1107,7 @@ const SuperAdminPage: React.FC = () => {
 
                             {activeTab === 'trials' && (
                               <>
-                                <th className="py-2.5 px-2 sm:px-3 whitespace-nowrap">Cadastro / Expiração</th>
+                                <th className="py-2.5 px-2 sm:px-3 whitespace-nowrap">Cadastro / ExpiraÃƒÂ§ÃƒÂ£o</th>
                                 <th className="py-2.5 px-2 sm:px-3 whitespace-nowrap">Tempo Rest.</th>
                                 <th className="py-2.5 px-2 sm:px-3 whitespace-nowrap">Plano</th>
                               </>
@@ -1201,11 +1123,11 @@ const SuperAdminPage: React.FC = () => {
                           </tr>
                         </thead>
 
-                        {/* ── CORPO DA TABELA ── */}
+                        {/* Ã¢â€â‚¬Ã¢â€â‚¬ CORPO DA TABELA Ã¢â€â‚¬Ã¢â€â‚¬ */}
                         <tbody className="divide-y divide-slate-900 text-[11px] lg:text-xs">
                           {paginatedOrgs.length === 0 ? (
                             <tr>
-                              <td colSpan={5} className="py-10 text-center text-slate-500">Nenhuma organização encontrada.</td>
+                              <td colSpan={5} className="py-10 text-center text-slate-500">Nenhuma organizaÃƒÂ§ÃƒÂ£o encontrada.</td>
                             </tr>
                           ) : (
                             paginatedOrgs.map((org) => (
@@ -1214,18 +1136,18 @@ const SuperAdminPage: React.FC = () => {
                                 onClick={() => setSelectedOrg(org)}
                                 className={`hover:bg-slate-900/30 cursor-pointer transition-colors ${selectedOrg?.organization_id === org.organization_id ? 'bg-primary/5' : ''}`}
                               >
-                                {/* Organização */}
+                                {/* OrganizaÃƒÂ§ÃƒÂ£o */}
                                 <td className="py-3 px-2 sm:px-3 font-bold text-amber-300 text-[11px] lg:text-xs leading-snug break-words">
                                   {org.name}
                                 </td>
 
-                                {/* Proprietário */}
+                                {/* ProprietÃƒÂ¡rio */}
                                 <td className="py-3 px-2 sm:px-3 max-w-0">
                                   <div className="font-semibold text-white text-[11px] lg:text-xs leading-tight truncate">{org.owner_name || 'N/A'}</div>
                                   <div className="text-[9px] text-slate-400 leading-tight truncate mt-0.5">{org.owner_email || '-'}</div>
                                 </td>
 
-                                {/* ── ATIVOS ── */}
+                                {/* Ã¢â€â‚¬Ã¢â€â‚¬ ATIVOS Ã¢â€â‚¬Ã¢â€â‚¬ */}
                                 {activeTab === 'organizations' && (
                                   <>
                                     <td className="py-3 px-2 sm:px-3">{renderPlanBadge(org.plan_type)}</td>
@@ -1234,7 +1156,7 @@ const SuperAdminPage: React.FC = () => {
                                   </>
                                 )}
 
-                                {/* ── TRIALS ── */}
+                                {/* Ã¢â€â‚¬Ã¢â€â‚¬ TRIALS Ã¢â€â‚¬Ã¢â€â‚¬ */}
                                 {activeTab === 'trials' && (
                                   <>
                                     <td className="py-3 px-2 sm:px-3 font-mono text-[9px] lg:text-[10px] text-slate-400 leading-snug">
@@ -1248,7 +1170,7 @@ const SuperAdminPage: React.FC = () => {
                                   </>
                                 )}
 
-                                {/* ── ARQUIVADOS ── */}
+                                {/* Ã¢â€â‚¬Ã¢â€â‚¬ ARQUIVADOS Ã¢â€â‚¬Ã¢â€â‚¬ */}
                                 {activeTab === 'archived' && (
                                   <>
                                     <td className="py-3 px-2 sm:px-3 font-mono text-[10px] lg:text-[11px] text-slate-400 whitespace-nowrap">
@@ -1268,7 +1190,7 @@ const SuperAdminPage: React.FC = () => {
                     {/* Mobile View for Organizations */}
                     <div className="block md:hidden divide-y divide-slate-900">
                       {paginatedOrgs.length === 0 ? (
-                        <div className="p-6 text-center text-slate-500 text-sm">Nenhuma organização encontrada.</div>
+                        <div className="p-6 text-center text-slate-500 text-sm">Nenhuma organizaÃƒÂ§ÃƒÂ£o encontrada.</div>
                       ) : (
                         paginatedOrgs.map((org) => (
                           <div 
@@ -1303,7 +1225,7 @@ const SuperAdminPage: React.FC = () => {
 
                             <div className="grid grid-cols-2 gap-2 text-xs">
                               <div>
-                                <span className="text-slate-500 font-bold text-[9px] uppercase">Proprietário</span>
+                                <span className="text-slate-500 font-bold text-[9px] uppercase">ProprietÃƒÂ¡rio</span>
                                 <p className="text-slate-300 truncate">{org.owner_name || '-'}</p>
                               </div>
                               <div>
@@ -1316,7 +1238,7 @@ const SuperAdminPage: React.FC = () => {
                       )}
                     </div>
 
-                    {/* Paginação */}
+                    {/* PaginaÃƒÂ§ÃƒÂ£o */}
                     {totalPages > 1 && (
                       <div className="p-3 sm:p-4 border-t border-slate-900 flex items-center justify-center gap-1.5 bg-slate-950/60">
                         <button 
@@ -1344,13 +1266,13 @@ const SuperAdminPage: React.FC = () => {
                           onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
                           className="px-2.5 py-1.5 rounded-lg border border-slate-800 text-xs font-semibold hover:bg-slate-900 disabled:opacity-40 disabled:hover:bg-transparent transition-colors"
                         >
-                          Próxima
+                          PrÃƒÂ³xima
                         </button>
                       </div>
                     )}
                   </div>
 
-                  {/* Painel Lateral de Detalhes e Ações */}
+                  {/* Painel Lateral de Detalhes e AÃƒÂ§ÃƒÂµes */}
                   <div className="bg-slate-950 border border-slate-900 rounded-xl p-6 space-y-6">
                     {selectedOrg ? (
                       <>
@@ -1371,7 +1293,7 @@ const SuperAdminPage: React.FC = () => {
                         <div className="space-y-4 text-xs">
                           <div className="grid grid-cols-2 gap-4">
                             <div>
-                              <p className="text-slate-500 uppercase font-bold text-[10px]">Proprietário</p>
+                              <p className="text-slate-500 uppercase font-bold text-[10px]">ProprietÃƒÂ¡rio</p>
                               <p className="text-white mt-1 font-medium">{selectedOrg.owner_name || '-'}</p>
                             </div>
                             <div>
@@ -1393,7 +1315,7 @@ const SuperAdminPage: React.FC = () => {
 
                           <div className="grid grid-cols-2 gap-4">
                             <div>
-                              <p className="text-slate-500 uppercase font-bold text-[10px]">Criação da Org</p>
+                              <p className="text-slate-500 uppercase font-bold text-[10px]">CriaÃƒÂ§ÃƒÂ£o da Org</p>
                               <p className="text-white mt-1 font-medium">{formatDate(selectedOrg.created_at)}</p>
                             </div>
                             <div>
@@ -1404,19 +1326,19 @@ const SuperAdminPage: React.FC = () => {
 
                           <div className="border-t border-slate-900 pt-4 space-y-2">
                             <div className="flex justify-between items-center">
-                              <span className="text-slate-500">Término do Trial:</span>
+                              <span className="text-slate-500">TÃƒÂ©rmino do Trial:</span>
                               <span className="text-white font-medium">{formatDate(selectedOrg.trial_ends_at)}</span>
                             </div>
                             <div className="flex justify-between items-center">
-                              <span className="text-slate-500">Vencimento Cobrança:</span>
+                              <span className="text-slate-500">Vencimento CobranÃƒÂ§a:</span>
                               <span className="text-white font-medium">{formatDate(selectedOrg.subscription_ends_at)}</span>
                             </div>
                           </div>
                         </div>
 
-                        {/* Ações Administrativas */}
+                        {/* AÃƒÂ§ÃƒÂµes Administrativas */}
                         <div className="border-t border-slate-900 pt-6 space-y-3">
-                          <h4 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Ações Super Admin</h4>
+                          <h4 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">AÃƒÂ§ÃƒÂµes Super Admin</h4>
                           
                           <div className="grid grid-cols-2 gap-2">
                             <button 
@@ -1439,7 +1361,7 @@ const SuperAdminPage: React.FC = () => {
                                 onClick={() => { setActionType('reactivate'); setActionPlan(selectedOrg.plan_type); setIsActionModalOpen(true); }}
                                 className="px-3 py-2 rounded-lg bg-green-500/10 hover:bg-green-500/20 text-green-500 font-semibold text-xs border border-green-500/20 flex items-center justify-center gap-1.5 col-span-2"
                               >
-                                <CheckCircle className="w-3.5 h-3.5" /> <span>Reativar Organização</span>
+                                <CheckCircle className="w-3.5 h-3.5" /> <span>Reativar OrganizaÃƒÂ§ÃƒÂ£o</span>
                               </button>
                             ) : (
                               <>
@@ -1472,19 +1394,19 @@ const SuperAdminPage: React.FC = () => {
                     ) : (
                       <div className="h-48 flex flex-col items-center justify-center text-slate-600 text-center">
                         <Building className="w-10 h-10 mb-2 opacity-40" />
-                        <p className="text-xs font-semibold">Selecione uma organização para visualizar metadados e executar ações.</p>
+                        <p className="text-xs font-semibold">Selecione uma organizaÃƒÂ§ÃƒÂ£o para visualizar metadados e executar aÃƒÂ§ÃƒÂµes.</p>
                       </div>
                     )}
                   </div>
                 </div>
               )}
 
-              {/* TAB 3: USUÁRIOS */}
+              {/* TAB 3: USUÃƒÂRIOS */}
               {activeTab === 'users' && (
                 <div className="bg-slate-950 border border-slate-900 rounded-xl overflow-hidden">
                   <div className="p-4 sm:p-6 border-b border-slate-900 bg-slate-950/60">
-                    <h2 className="text-base sm:text-lg font-bold text-white">Usuários</h2>
-                    <p className="text-[10px] sm:text-xs text-slate-400">{users.length} usuários registrados</p>
+                    <h2 className="text-base sm:text-lg font-bold text-white">UsuÃƒÂ¡rios</h2>
+                    <p className="text-[10px] sm:text-xs text-slate-400">{users.length} usuÃƒÂ¡rios registrados</p>
                   </div>
 
                   <div className="hidden md:block">
@@ -1493,7 +1415,7 @@ const SuperAdminPage: React.FC = () => {
                         <tr className="bg-slate-900/40 border-b border-slate-900 text-xs font-bold text-slate-400 uppercase tracking-wider">
                           <th className="py-4 px-6">Nome / Cadastro</th>
                           <th className="py-4 px-6">E-mail</th>
-                          <th className="py-4 px-6">Associações (Tenant)</th>
+                          <th className="py-4 px-6">AssociaÃƒÂ§ÃƒÂµes (Tenant)</th>
                           <th className="py-4 px-6 text-right">Qtd Orgs</th>
                         </tr>
                       </thead>
@@ -1509,7 +1431,7 @@ const SuperAdminPage: React.FC = () => {
                               <div className="flex flex-wrap gap-1.5 max-w-sm">
                                 {user.organizations.map((org, idx) => (
                                   <span key={idx} className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-slate-900 border border-slate-800 text-slate-300 uppercase">
-                                    {org.organization_name} • <span className="text-primary">{org.role}</span>
+                                    {org.organization_name} Ã¢â‚¬Â¢ <span className="text-primary">{org.role}</span>
                                   </span>
                                 ))}
                               </div>
@@ -1524,7 +1446,7 @@ const SuperAdminPage: React.FC = () => {
                   {/* Mobile View for Users */}
                   <div className="block md:hidden divide-y divide-slate-900">
                     {users.length === 0 ? (
-                      <div className="p-6 text-center text-slate-500 text-sm">Nenhum usuário registrado.</div>
+                      <div className="p-6 text-center text-slate-500 text-sm">Nenhum usuÃƒÂ¡rio registrado.</div>
                     ) : (
                       users.map((user) => (
                         <div key={user.user_id} className="p-4 space-y-2.5">
@@ -1547,7 +1469,7 @@ const SuperAdminPage: React.FC = () => {
                           <div className="flex flex-wrap gap-1.5">
                             {user.organizations.map((org, idx) => (
                               <span key={idx} className="inline-flex items-center px-2 py-0.5 rounded text-[9px] font-bold bg-slate-900 border border-slate-800 text-slate-300 uppercase">
-                                {org.organization_name} • <span className="text-primary">{org.role}</span>
+                                {org.organization_name} Ã¢â‚¬Â¢ <span className="text-primary">{org.role}</span>
                               </span>
                             ))}
                           </div>
@@ -1575,7 +1497,7 @@ const SuperAdminPage: React.FC = () => {
 
               {/* TAB: SUPORTE */}
               {activeTab === 'support' && (
-                <SupportModule isDemo={isDemoAuth} tickets={supportTickets} onTicketUpdate={(updated) => setSupportTickets(updated)} formatDate={formatDate} />
+                <SupportModule  tickets={supportTickets} onTicketUpdate={(updated) => setSupportTickets(updated)} formatDate={formatDate} />
               )}
 
               {/* TAB: NOTIFICACOES */}
@@ -1583,30 +1505,30 @@ const SuperAdminPage: React.FC = () => {
                 <PlatformNotifications notifications={announcements} formatDate={formatDate} />
               )}
 
-              {/* TAB 6: CONFIGURAÇÕES + SAÚDE + METAS */}
+              {/* TAB 6: CONFIGURAÃƒâ€¡Ãƒâ€¢ES + SAÃƒÅ¡DE + METAS */}
               {activeTab === 'settings' && (
                 <div className="space-y-6 lg:space-y-8">
                   <div className="max-w-xl bg-slate-950 border border-slate-900 rounded-xl p-6 lg:p-8 space-y-6">
-                    <h2 className="text-base lg:text-lg font-bold text-white border-b border-slate-900 pb-4">Configurações</h2>
+                    <h2 className="text-base lg:text-lg font-bold text-white border-b border-slate-900 pb-4">ConfiguraÃƒÂ§ÃƒÂµes</h2>
                     <div className="space-y-4">
                       <div>
-                        <label className="block text-xs font-bold text-slate-400 uppercase mb-2">Período Padrão de Trial</label>
+                        <label className="block text-xs font-bold text-slate-400 uppercase mb-2">PerÃƒÂ­odo PadrÃƒÂ£o de Trial</label>
                         <input type="text" value="7 dias" disabled className="w-full bg-slate-900 border border-slate-800 text-white rounded-lg px-3 py-2 text-sm focus:outline-none opacity-60" />
                       </div>
                       <div>
-                        <label className="block text-xs font-bold text-slate-400 uppercase mb-2">Preço Padrão Plano Básico</label>
-                        <input type="text" value="R$ 19,90/mês" disabled className="w-full bg-slate-900 border border-slate-800 text-white rounded-lg px-3 py-2 text-sm focus:outline-none opacity-60" />
+                        <label className="block text-xs font-bold text-slate-400 uppercase mb-2">PreÃƒÂ§o PadrÃƒÂ£o Plano BÃƒÂ¡sico</label>
+                        <input type="text" value="R$ 19,90/mÃƒÂªs" disabled className="w-full bg-slate-900 border border-slate-800 text-white rounded-lg px-3 py-2 text-sm focus:outline-none opacity-60" />
                       </div>
                       <div>
-                        <label className="block text-xs font-bold text-slate-400 uppercase mb-2">Preço Padrão Plano Premium</label>
-                        <input type="text" value="R$ 29,90/mês" disabled className="w-full bg-slate-900 border border-slate-800 text-white rounded-lg px-3 py-2 text-sm focus:outline-none opacity-60" />
+                        <label className="block text-xs font-bold text-slate-400 uppercase mb-2">PreÃƒÂ§o PadrÃƒÂ£o Plano Premium</label>
+                        <input type="text" value="R$ 29,90/mÃƒÂªs" disabled className="w-full bg-slate-900 border border-slate-800 text-white rounded-lg px-3 py-2 text-sm focus:outline-none opacity-60" />
                       </div>
                       <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-4 space-y-2">
                         <p className="text-sm font-bold text-white flex items-center gap-2">
-                          <Shield className="w-4 h-4 text-primary" /> Integração de Gateway
+                          <Shield className="w-4 h-4 text-primary" /> IntegraÃƒÂ§ÃƒÂ£o de Gateway
                         </p>
                         <p className="text-xs text-slate-400 leading-relaxed">
-                          A arquitetura do FutCRM está preparada para webhook de pagamentos e cadastros de cartões no modo inativo (esperando migrações). Nenhuma integração real com Stripe/Asaas está ativa nesta etapa.
+                          A arquitetura do FutCRM estÃƒÂ¡ preparada para webhook de pagamentos e cadastros de cartÃƒÂµes no modo inativo (esperando migraÃƒÂ§ÃƒÂµes). Nenhuma integraÃƒÂ§ÃƒÂ£o real com Stripe/Asaas estÃƒÂ¡ ativa nesta etapa.
                         </p>
                       </div>
                     </div>
@@ -1620,7 +1542,7 @@ const SuperAdminPage: React.FC = () => {
         </main>
       </div>
 
-      {/* MODAL DE CONFIRMAÇÃO DE AÇÕES CRÍTICAS */}
+      {/* MODAL DE CONFIRMAÃƒâ€¡ÃƒÆ’O DE AÃƒâ€¡Ãƒâ€¢ES CRÃƒÂTICAS */}
       {isActionModalOpen && selectedOrg && actionType && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
           <div className="bg-slate-950 border border-slate-900 rounded-2xl max-w-md w-full p-6 space-y-6 shadow-2xl">
@@ -1630,22 +1552,22 @@ const SuperAdminPage: React.FC = () => {
                 <ShieldAlert className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-white">Confirmar Ação Administrativa</h3>
-                <p className="text-xs text-slate-400">Organização: {selectedOrg.name}</p>
+                <h3 className="text-base font-bold text-white">Confirmar AÃƒÂ§ÃƒÂ£o Administrativa</h3>
+                <p className="text-xs text-slate-400">OrganizaÃƒÂ§ÃƒÂ£o: {selectedOrg.name}</p>
               </div>
             </div>
 
             <div className="space-y-4">
-              {/* Mudança de Plano */}
+              {/* MudanÃƒÂ§a de Plano */}
               {actionType === 'change_plan' && (
                 <div className="space-y-3">
-                  <p className="text-sm text-slate-300">Escolha o novo plano da organização:</p>
+                  <p className="text-sm text-slate-300">Escolha o novo plano da organizaÃƒÂ§ÃƒÂ£o:</p>
                   <div className="grid grid-cols-2 gap-3">
                     <button 
                       onClick={() => setActionPlan('basico')}
                       className={`p-3 rounded-xl border text-xs font-bold transition-all flex flex-col items-center gap-1.5 ${actionPlan === 'basico' ? 'border-primary bg-primary/5 text-primary' : 'border-slate-800 text-slate-400 hover:border-slate-700'}`}
                     >
-                      <Star className="w-4 h-4" /> <span>Básico</span>
+                      <Star className="w-4 h-4" /> <span>BÃƒÂ¡sico</span>
                     </button>
                     <button 
                       onClick={() => setActionPlan('premium')}
@@ -1660,7 +1582,7 @@ const SuperAdminPage: React.FC = () => {
               {/* Estender Trial */}
               {actionType === 'extend_trial' && (
                 <div className="space-y-3">
-                  <p className="text-sm text-slate-300">Selecione a quantidade de dias para prorrogação do período de Trial:</p>
+                  <p className="text-sm text-slate-300">Selecione a quantidade de dias para prorrogaÃƒÂ§ÃƒÂ£o do perÃƒÂ­odo de Trial:</p>
                   <select 
                     value={actionDays}
                     onChange={(e) => setActionDays(Number(e.target.value))}
@@ -1673,10 +1595,10 @@ const SuperAdminPage: React.FC = () => {
                 </div>
               )}
 
-              {/* Suspensão */}
+              {/* SuspensÃƒÂ£o */}
               {actionType === 'suspend' && (
                 <p className="text-sm text-slate-300 leading-relaxed">
-                  Tem certeza que deseja **suspender** o acesso desta organização? O status mudará para **P. Atrasado**, o que restringe os acessos a módulos Premium.
+                  Tem certeza que deseja **suspender** o acesso desta organizaÃƒÂ§ÃƒÂ£o? O status mudarÃƒÂ¡ para **P. Atrasado**, o que restringe os acessos a mÃƒÂ³dulos Premium.
                 </p>
               )}
 
@@ -1684,15 +1606,15 @@ const SuperAdminPage: React.FC = () => {
               {actionType === 'reactivate' && (
                 <div className="space-y-3">
                   <p className="text-sm text-slate-300 leading-relaxed">
-                    Deseja **reativar** o acesso? O status mudará para **Ativa** e a organização será movida para a aba de Clientes Ativos.
+                    Deseja **reativar** o acesso? O status mudarÃƒÂ¡ para **Ativa** e a organizaÃƒÂ§ÃƒÂ£o serÃƒÂ¡ movida para a aba de Clientes Ativos.
                   </p>
-                  <p className="text-sm text-slate-300">Selecione o plano de reativação:</p>
+                  <p className="text-sm text-slate-300">Selecione o plano de reativaÃƒÂ§ÃƒÂ£o:</p>
                   <div className="grid grid-cols-2 gap-3">
                     <button 
                       onClick={() => setActionPlan('basico')}
                       className={`p-3 rounded-xl border text-xs font-bold transition-all flex flex-col items-center gap-1.5 ${actionPlan === 'basico' ? 'border-primary bg-primary/5 text-primary' : 'border-slate-800 text-slate-400 hover:border-slate-700'}`}
                     >
-                      <Star className="w-4 h-4" /> <span>Básico</span>
+                      <Star className="w-4 h-4" /> <span>BÃƒÂ¡sico</span>
                     </button>
                     <button 
                       onClick={() => setActionPlan('premium')}
@@ -1707,9 +1629,9 @@ const SuperAdminPage: React.FC = () => {
               {/* Cancelamento total */}
               {actionType === 'cancel_sub' && (
                 <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-4">
-                  <p className="text-sm font-semibold text-red-500 mb-1">Aviso Crítico</p>
+                  <p className="text-sm font-semibold text-red-500 mb-1">Aviso CrÃƒÂ­tico</p>
                   <p className="text-xs text-red-400 leading-relaxed">
-                    Esta ação cancela imediatamente a assinatura, invalidando a vigência e barrando a organização. Esta operação é reversível apenas reativando manualmente.
+                    Esta aÃƒÂ§ÃƒÂ£o cancela imediatamente a assinatura, invalidando a vigÃƒÂªncia e barrando a organizaÃƒÂ§ÃƒÂ£o. Esta operaÃƒÂ§ÃƒÂ£o ÃƒÂ© reversÃƒÂ­vel apenas reativando manualmente.
                   </p>
                 </div>
               )}
@@ -1740,3 +1662,6 @@ const SuperAdminPage: React.FC = () => {
 };
 
 export default SuperAdminPage;
+
+
+

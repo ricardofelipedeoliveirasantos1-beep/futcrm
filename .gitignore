@@ -13,6 +13,10 @@ dist-ssr
 *.local
 .env
 .env.*
+!.env.example
+
+# Backups temporários
+.backup-limpeza/
 
 # Editor directories and files
 .vscode/*

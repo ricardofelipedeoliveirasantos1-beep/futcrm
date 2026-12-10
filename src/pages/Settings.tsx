@@ -1,47 +1,21 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useAppContext } from '../store/AppContext';
 import { useOrganization } from '../store/OrganizationContext';
 import { playerService } from '../services/playerService';
 import { isGoalkeeper } from '../utils/positionColors';
 import type { MatchFormat } from '../types';
-import { Check, Info, AlertTriangle, Save } from 'lucide-react';
+import { Check, AlertTriangle, Save, ChevronDown, Lock } from 'lucide-react';
 import clsx from 'clsx';
-
-const FORMAT_OPTIONS: {
-  id: MatchFormat;
-  title: string;
-  subtitle: string;
-  playersPerTeam: string;
-  isDefault?: boolean;
-}[] = [
-  {
-    id: 'Fut5',
-    title: 'FUT5',
-    subtitle: 'Futebol Society / Salão',
-    playersPerTeam: '5 jogadores por time (1 gol + 4 linha)',
-  },
-  {
-    id: 'Fut7',
-    title: 'FUT7',
-    subtitle: 'Futebol Society Padrão (Oficial)',
-    playersPerTeam: '7 jogadores por time (1 gol + 6 linha)',
-    isDefault: true,
-  },
-  {
-    id: 'Fut11',
-    title: 'FUT11',
-    subtitle: 'Futebol de Campo Clássico',
-    playersPerTeam: '11 jogadores por time (2 equipes)',
-  },
-];
 
 const Settings: React.FC = () => {
   const { state, updateState } = useAppContext();
-  const { currentOrganization, role, updateGameFormat } = useOrganization();
+  const { currentOrganization, role } = useOrganization();
 
   const activeOrgFormat: MatchFormat = (currentOrganization?.game_format as MatchFormat) || 'Fut7';
 
-  const [selectedFormat, setSelectedFormat] = useState<MatchFormat>(activeOrgFormat);
+  // ESTADO DO ACCORDION PRINCIPAL (INICIA FECHADO POR PADRÃO)
+  const [isRachaConfigOpen, setIsRachaConfigOpen] = useState<boolean>(false);
+
   const [customTeamNames, setCustomTeamNames] = useState(state.customTeamNames);
   const [defaultMensalistaVal, setDefaultMensalistaVal] = useState(state.defaultMensalistaVal || 50);
   const [defaultDiaristaVal, setDefaultDiaristaVal] = useState(state.defaultDiaristaVal || 20);
@@ -49,11 +23,6 @@ const Settings: React.FC = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [successFeedback, setSuccessFeedback] = useState<string | null>(null);
   const [errorFeedback, setErrorFeedback] = useState<string | null>(null);
-
-  // Manter selectedFormat sincronizado com a organização ativa
-  useEffect(() => {
-    setSelectedFormat(activeOrgFormat);
-  }, [activeOrgFormat]);
 
   const canEditSettings = role ? ['proprietario', 'administrador'].includes(role) : false;
 
@@ -69,32 +38,13 @@ const Settings: React.FC = () => {
     setErrorFeedback(null);
 
     try {
-      // 1. Atualizar formato no banco e no contexto caso tenha sido alterado
-      let formatChanged = false;
-      if (selectedFormat !== activeOrgFormat) {
-        if (!canEditSettings) {
-          setErrorFeedback('Você não tem permissão para alterar o formato de futebol.');
-          setIsSaving(false);
-          return;
-        }
-
-        const res = await updateGameFormat(selectedFormat);
-        if (!res.success) {
-          setErrorFeedback(res.error || 'Erro ao persistir a modalidade no banco de dados.');
-          setSelectedFormat(activeOrgFormat);
-          setIsSaving(false);
-          return;
-        }
-        formatChanged = true;
-      }
-
       if (defaultMensalistaVal <= 0 || defaultDiaristaVal <= 0) {
         setErrorFeedback('Os valores de mensalidade e diária devem ser maiores que zero.');
         setIsSaving(false);
         return;
       }
 
-      // 2. Atualizar estado dos jogadores com os novos valores padrão (preservando isenção dos goleiros)
+      // Atualizar estado dos jogadores com os novos valores padrão (preservando isenção dos goleiros)
       const updatedPlayers = (state.players || []).map(p => {
         if (isGoalkeeper(p.position)) {
           return { ...p, value: 0 };
@@ -112,22 +62,16 @@ const Settings: React.FC = () => {
         await playerService.updateDefaultValues(currentOrganization.id, defaultMensalistaVal, defaultDiaristaVal);
       }
 
-      // 3. Atualizar estado geral (nomes dos times, valores e lista de jogadores)
       updateState({
         customTeamNames,
         defaultMensalistaVal,
         defaultDiaristaVal,
-        currentFormat: selectedFormat,
+        currentFormat: activeOrgFormat,
         players: updatedPlayers,
       });
 
-      if (formatChanged) {
-        setSuccessFeedback(`Formato de futebol alterado com sucesso para ${selectedFormat.toUpperCase()}.`);
-      } else {
-        setSuccessFeedback('Configurações salvas com sucesso!');
-      }
+      setSuccessFeedback('Configurações salvas com sucesso!');
 
-      // Limpar feedback após 4 segundos
       setTimeout(() => {
         setSuccessFeedback(null);
       }, 4000);
@@ -144,7 +88,7 @@ const Settings: React.FC = () => {
       <div>
         <h1 className="text-xl font-black text-white uppercase tracking-wider">Configurações do Racha</h1>
         <p className="text-xs text-slate-400">
-          Personalize as regras, modalidades e valores de <strong className="text-amber-300">{currentOrganization?.name || 'Seu Time'}</strong>.
+          Personalize as regras e valores de <strong className="text-amber-300">{currentOrganization?.name || 'Seu Time'}</strong>.
         </p>
       </div>
 
@@ -163,144 +107,158 @@ const Settings: React.FC = () => {
         </div>
       )}
 
-      {/* SEÇÃO OBRIGATÓRIA: FORMATO DE FUTEBOL DO RACHA */}
-      <div className="neon-card p-5 rounded-2xl space-y-4 border border-white/10 bg-dark-900/60">
-        <div className="flex items-center justify-between pb-3 border-b border-white/10">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-neon-cyan/10 border border-neon-cyan/30 flex items-center justify-center text-neon-cyan">
-              <i className="fa-solid fa-futbol text-sm"></i>
-            </div>
-            <div>
-              <h2 className="text-xs font-black text-white uppercase tracking-wider">
-                Formato de Futebol do Racha
-              </h2>
-              <p className="text-[11px] text-slate-400">
-                Selecione a modalidade oficial. Cada modalidade mantém seus dados e histórico 100% isolados.
-              </p>
-            </div>
-          </div>
-          <span className="px-2.5 py-1 rounded-lg bg-neon-cyan/10 border border-neon-cyan/30 text-neon-cyan font-black text-[10px] uppercase">
-            Ativo: {activeOrgFormat}
-          </span>
-        </div>
+      {/* CONTAINER PRINCIPAL RETRÁTIL (ACCORDION) */}
+      <div className="space-y-4">
 
-        {!canEditSettings && (
-          <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl flex items-center gap-2 text-amber-300 text-[11px]">
-            <Info className="w-4 h-4 shrink-0 text-amber-400" />
-            <span>Apenas Administradores e Proprietários podem alterar a modalidade do racha.</span>
-          </div>
-        )}
+        {/* 1. ACCORDION PRINCIPAL: MODALIDADE DO RACHA (SOMENTE LEITURA) */}
+        <div className="bg-dark-900/90 border border-white/10 rounded-2xl overflow-hidden backdrop-blur-md transition-all shadow-xl">
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-          {FORMAT_OPTIONS.map((opt) => {
-            const isSelected = selectedFormat === opt.id;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                disabled={!canEditSettings}
-                onClick={() => setSelectedFormat(opt.id)}
-                className={clsx(
-                  "p-4 rounded-2xl border text-left flex flex-col justify-between transition-all relative overflow-hidden",
-                  isSelected
-                    ? "border-neon-cyan bg-neon-cyan/10 shadow-[0_0_15px_rgba(0,240,255,0.15)] ring-1 ring-neon-cyan"
-                    : "border-white/10 bg-dark-950/80 hover:border-white/20 text-slate-400",
-                  !canEditSettings && "opacity-60 cursor-not-allowed"
-                )}
-              >
-                {opt.isDefault && (
-                  <span className="absolute top-2.5 right-2.5 bg-neon-green/20 text-neon-green border border-neon-green/30 text-[9px] font-black px-1.5 py-0.5 rounded uppercase tracking-wider">
-                    Padrão
-                  </span>
-                )}
-
-                <div>
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className={clsx("text-base font-black tracking-wider", isSelected ? "text-neon-cyan" : "text-white")}>
-                      {opt.title}
-                    </span>
-                    {isSelected && <Check className="w-4 h-4 text-neon-cyan" />}
-                  </div>
-                  <p className="text-[11px] font-bold text-slate-300 leading-snug">
-                    {opt.subtitle}
-                  </p>
-                </div>
-
-                <div className="mt-3 pt-2.5 border-t border-white/5">
-                  <span className="text-[10px] text-slate-400 block font-medium">
-                    {opt.playersPerTeam}
-                  </span>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* SEÇÃO: NOMES CUSTOMIZADOS DOS TIMES */}
-      <div className="neon-card p-5 rounded-2xl space-y-4 border border-white/10 bg-dark-900/60">
-        <div className="space-y-3 border-b border-white/10 pb-4">
-          <h3 className="font-bold text-white uppercase text-xs flex items-center gap-2">
-            <i className="fa-solid fa-shield-halved text-neon-cyan"></i> Nomes Customizados dos Times
-          </h3>
-          <p className="text-[11px] text-slate-400">
-            Defina os nomes exibidos na montagem e no histórico de partidas.
-          </p>
-          <div className="grid grid-cols-2 gap-3 pt-2">
-            {[0, 1, 2, 3].map((i) => (
-              <div key={i}>
-                <label className="text-[10px] text-slate-400 font-bold uppercase ml-1">Time {i + 1}</label>
-                <input
-                  type="text"
-                  value={customTeamNames[i] || ''}
-                  onChange={(e) => handleTeamNameChange(i, e.target.value)}
-                  className="w-full bg-dark-950 border border-white/10 p-2.5 rounded-xl text-white font-medium focus:outline-none focus:border-neon-cyan mt-1 text-xs"
-                />
+          {/* CABEÇALHO CLICÁVEL DO ACCORDION */}
+          <div
+            onClick={() => setIsRachaConfigOpen((prev) => !prev)}
+            className="px-4 py-3 flex items-center justify-between cursor-pointer hover:bg-white/5 transition-colors select-none"
+          >
+            <div className="flex items-center gap-3 pr-2">
+              <div className="w-9 h-9 rounded-xl bg-neon-cyan/10 border border-neon-cyan/30 flex items-center justify-center text-neon-cyan shrink-0 font-bold text-base">
+                <Lock className="w-4 h-4" />
               </div>
-            ))}
-          </div>
-        </div>
+              <div>
+                <h2 className="text-sm font-black text-white uppercase tracking-wider">
+                  MODALIDADE DO RACHA
+                </h2>
+              </div>
+            </div>
 
-        {/* SEÇÃO: VALORES PADRÃO */}
-        <div className="space-y-3 pt-1">
-          <h3 className="font-bold text-white uppercase text-xs flex items-center gap-2">
-            <i className="fa-solid fa-coins text-amber-400"></i> Valores Padrão Financeiros
-          </h3>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="text-[10px] text-slate-400 font-bold uppercase ml-1">Mensalidade (R$)</label>
-              <input
-                type="number"
-                value={defaultMensalistaVal}
-                onChange={(e) => setDefaultMensalistaVal(parseFloat(e.target.value) || 0)}
-                className="w-full bg-dark-950 border border-white/10 p-2.5 rounded-xl text-white font-bold focus:outline-none focus:border-neon-cyan mt-1 text-xs"
+            <div className="flex items-center gap-3 shrink-0">
+              <span className="px-2.5 py-1 rounded-lg bg-neon-cyan/10 border border-neon-cyan/30 text-neon-cyan font-black text-[10px] uppercase tracking-wider">
+                ATIVO: {activeOrgFormat}
+              </span>
+              <ChevronDown
+                className={clsx(
+                  'w-5 h-5 text-neon-cyan transition-transform duration-300 ease-in-out',
+                  isRachaConfigOpen ? 'rotate-180' : 'rotate-0'
+                )}
               />
             </div>
-            <div>
-              <label className="text-[10px] text-slate-400 font-bold uppercase ml-1">Diária (R$)</label>
-              <input
-                type="number"
-                value={defaultDiaristaVal}
-                onChange={(e) => setDefaultDiaristaVal(parseFloat(e.target.value) || 0)}
-                className="w-full bg-dark-950 border border-white/10 p-2.5 rounded-xl text-white font-bold focus:outline-none focus:border-neon-cyan mt-1 text-xs"
-              />
+          </div>
+
+          {/* CONTEÚDO INTERNO EXPANSÍVEL DO ACCORDION */}
+          <div
+            className={clsx(
+              'grid transition-all duration-300 ease-in-out overflow-hidden',
+              isRachaConfigOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+            )}
+          >
+            <div className="overflow-hidden">
+              <div className="p-5 border-t border-white/10 space-y-6 bg-dark-950/80">
+
+                {/* 1. MODALIDADE OFICIAL (SOMENTE LEITURA / PERMANENTE) */}
+                <div className="space-y-3">
+                  <span className="text-xs font-black text-white uppercase tracking-wider block">
+                    MODALIDADE OFICIAL
+                  </span>
+
+                  <div className="w-full p-4 rounded-2xl border border-neon-cyan/40 bg-neon-cyan/5 flex items-center justify-between">
+                    <div>
+                      <span className="text-base font-black tracking-wider text-neon-cyan">
+                        {activeOrgFormat.toUpperCase()}
+                      </span>
+                      <p className="text-[11px] text-slate-400 mt-1">
+                        Definida no cadastro do racha e aplicada em todo o sistema.
+                      </p>
+                    </div>
+                    <Lock className="w-5 h-5 text-neon-cyan shrink-0" />
+                  </div>
+
+                  <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl flex items-start gap-2 text-amber-300 text-[11px]">
+                    <Lock className="w-4 h-4 shrink-0 mt-0.5 text-amber-400" />
+                    <span>
+                      A modalidade é <strong>permanente</strong> e não pode ser alterada — nem por aqui, nem por requisições diretas. Para mudar, seria necessário criar um novo racha.
+                    </span>
+                  </div>
+                </div>
+
+                {/* 2. SEÇÃO: NOMES CUSTOMIZADOS DOS TIMES */}
+                <div className="space-y-3 border-t border-white/10 pt-5">
+                  <h3 className="font-bold text-white uppercase text-xs flex items-center gap-2">
+                    <i className="fa-solid fa-shield-halved text-neon-cyan"></i> NOMES CUSTOMIZADOS DOS TIMES
+                  </h3>
+                  <p className="text-[11px] text-slate-400">
+                    Defina os nomes exibidos na montagem e no histórico de partidas.
+                  </p>
+                  <div className="grid grid-cols-2 gap-3 pt-1">
+                    {[0, 1, 2, 3].map((i) => (
+                      <div key={i} onClick={(e) => e.stopPropagation()}>
+                        <label className="text-[10px] text-slate-400 font-bold uppercase ml-1">TIME {i + 1}</label>
+                        <input
+                          type="text"
+                          value={customTeamNames[i] || ''}
+                          onChange={(e) => handleTeamNameChange(i, e.target.value)}
+                          className="w-full bg-dark-900 border border-white/10 p-2.5 rounded-xl text-white font-medium text-xs focus:outline-none focus:border-neon-cyan mt-1"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 3. SEÇÃO: VALORES PADRÃO FINANCEIROS */}
+                <div className="space-y-3 border-t border-white/10 pt-5">
+                  <h3 className="font-bold text-white uppercase text-xs flex items-center gap-2">
+                    <i className="fa-solid fa-coins text-amber-400"></i> VALORES PADRÃO FINANCEIROS
+                  </h3>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div onClick={(e) => e.stopPropagation()}>
+                      <label className="text-[10px] text-slate-400 font-bold uppercase ml-1">MENSALIDADE (R$)</label>
+                      <input
+                        type="number"
+                        value={defaultMensalistaVal}
+                        onChange={(e) => setDefaultMensalistaVal(parseFloat(e.target.value) || 0)}
+                        className="w-full bg-dark-900 border border-white/10 p-2.5 rounded-xl text-white font-bold text-sm focus:outline-none focus:border-neon-green mt-1"
+                      />
+                    </div>
+                    <div onClick={(e) => e.stopPropagation()}>
+                      <label className="text-[10px] text-slate-400 font-bold uppercase ml-1">DIÁRIA (R$)</label>
+                      <input
+                        type="number"
+                        value={defaultDiaristaVal}
+                        onChange={(e) => setDefaultDiaristaVal(parseFloat(e.target.value) || 0)}
+                        className="w-full bg-dark-900 border border-white/10 p-2.5 rounded-xl text-white font-bold text-sm focus:outline-none focus:border-neon-green mt-1"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="p-3 bg-neon-green/5 border border-neon-green/20 rounded-xl text-[11px] text-slate-300 flex items-center gap-2">
+                    <Check className="w-4 h-4 text-neon-green shrink-0" />
+                    <span><strong>Isenção de Goleiros:</strong> Pela regra do sistema, goleiros têm isenção permanente automática (R$ 0,00).</span>
+                  </div>
+                </div>
+
+                {/* 4. BOTÃO SALVAR CONFIGURAÇÕES */}
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (!canEditSettings) {
+                      setErrorFeedback('Você não tem permissão para alterar as configurações.');
+                      return;
+                    }
+                    handleSave();
+                  }}
+                  disabled={isSaving}
+                  className={clsx(
+                    "w-full bg-dark-800 text-neon-green font-black py-3.5 rounded-xl text-xs uppercase tracking-wider neon-btn-green transition flex items-center justify-center gap-2 shadow-[0_0_15px_rgba(0,255,136,0.15)]",
+                    isSaving ? "opacity-60 cursor-wait" : "cursor-pointer"
+                  )}
+                >
+                  <Save className="w-4 h-4 text-neon-green" />
+                  {isSaving ? 'SALVANDO CONFIGURAÇÕES...' : 'SALVAR CONFIGURAÇÕES'}
+                </button>
+
+              </div>
             </div>
           </div>
         </div>
       </div>
-
-      {/* BOTÃO SALVAR CONFIGURAÇÕES */}
-      <button
-        onClick={handleSave}
-        disabled={isSaving}
-        className={clsx(
-          "w-full bg-dark-800 text-neon-green font-black py-3.5 rounded-xl text-xs uppercase tracking-wider neon-btn-green transition flex items-center justify-center gap-2 shadow-[0_0_15px_rgba(0,255,136,0.15)]",
-          isSaving ? "opacity-60 cursor-wait" : "cursor-pointer"
-        )}
-      >
-        <Save className="w-4 h-4 text-neon-green" />
-        {isSaving ? 'SALVANDO CONFIGURAÇÕES...' : 'SALVAR CONFIGURAÇÕES'}
-      </button>
     </div>
   );
 };

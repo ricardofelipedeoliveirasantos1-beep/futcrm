@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from './AuthContext';
 import type { MatchFormat } from '../types';
+import { SUPER_ADMIN_EMAIL } from '../components/TrialExpiredPaywall';
 
 export interface Organization {
   id: string;
@@ -12,6 +13,7 @@ export interface Organization {
   trial_ends_at?: string;
   subscription_ends_at?: string;
   game_format?: MatchFormat;
+  logo_url?: string | null;
 }
 
 export interface Membership {
@@ -21,16 +23,6 @@ export interface Membership {
 }
 
 export type SimulationMode = 'normal' | 'basic' | 'premium';
-
-export const DEMO_ORGANIZATION: Organization = {
-  id: 'demo-org-id',
-  name: 'FutCRM Demo Team (Testes)',
-  plan_type: 'premium',
-  subscription_status: 'active',
-  trial_ends_at: new Date(Date.now() + 30 * 86400000).toISOString(),
-  subscription_ends_at: new Date(Date.now() + 365 * 86400000).toISOString(),
-  game_format: 'Fut7',
-};
 
 interface OrganizationContextType {
   currentOrganization: Organization | null;
@@ -42,19 +34,20 @@ interface OrganizationContextType {
   isPremium: boolean;
   hasPremiumAccess: boolean;
   effectivePremiumAccess: boolean;
+  isTrial: boolean;
   isSuperAdmin: boolean;
   simulationMode: SimulationMode;
   setSimulationMode: (mode: SimulationMode) => void;
   switchOrganization: (orgId: string) => void;
   updateCurrentOrganization: (org: Partial<Organization>) => void;
-  updateGameFormat: (format: MatchFormat) => Promise<{ success: boolean; error?: string }>;
+  updateLogoUrl: (logoUrl: string) => Promise<{ success: boolean; error?: string }>;
   refreshOrganizations: (targetOrgId?: string) => Promise<Membership[]>;
 }
 
 const OrganizationContext = createContext<OrganizationContextType | undefined>(undefined);
 
 export const OrganizationProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const { user, isDemoAuth } = useAuth();
+  const { user } = useAuth();
   const [organizations, setOrganizations] = useState<Membership[]>([]);
   const [currentOrganization, setCurrentOrganization] = useState<Organization | null>(null);
   const [role, setRole] = useState<string | null>(null);
@@ -69,19 +62,7 @@ export const OrganizationProvider: React.FC<{ children: ReactNode }> = ({ childr
       localStorage.setItem('futcrm_admin_sim_mode', mode);
     }
     setSimulationModeState(mode);
-
-    // Se estiver em modo demo, reflete instantaneamente o plano na organização ativa
-    if (isDemoAuth || user?.id === 'demo-super-admin-id') {
-      const planType = mode === 'basic' ? 'basico' : 'premium';
-      setCurrentOrganization(prev => prev ? { ...prev, plan_type: planType } : DEMO_ORGANIZATION);
-      setOrganizations(prev =>
-        prev.map(m => ({
-          ...m,
-          organization: { ...m.organization, plan_type: planType }
-        }))
-      );
-    }
-  }, [isDemoAuth, user?.id]);
+  }, []);
 
   const loadOrganizations = useCallback(
     async (targetOrgId?: string, isExplicitRefresh: boolean = false): Promise<Membership[]> => {
@@ -96,74 +77,25 @@ export const OrganizationProvider: React.FC<{ children: ReactNode }> = ({ childr
         return [];
       }
 
-      // Tratamento especial para MODO DE TESTES / DEMO LOCAL
-      if (isDemoAuth || user.id === 'demo-super-admin-id') {
-        setIsSuperAdmin(true);
-        const savedSimMode = (localStorage.getItem('futcrm_admin_sim_mode') as SimulationMode) || 'normal';
-        setSimulationModeState(savedSimMode);
-
-        const currentPlan = savedSimMode === 'basic' ? 'basico' : 'premium';
-        const savedDemoFormat = (localStorage.getItem('futcrm_demo_game_format') as MatchFormat) || 'Fut7';
-        const demoOrg: Organization = {
-          ...DEMO_ORGANIZATION,
-          plan_type: currentPlan,
-          game_format: savedDemoFormat,
-        };
-
-        const demoMemberships: Membership[] = [
-          {
-            organization_id: demoOrg.id,
-            role: 'proprietario',
-            organization: demoOrg,
-          },
-        ];
-
-        setOrganizations(demoMemberships);
-        setCurrentOrganization(demoOrg);
-        setRole('proprietario');
-        localStorage.setItem('active_organization_id', demoOrg.id);
-        setLoading(false);
-        return demoMemberships;
-      }
-
-      // Only show full-screen loading on initial boot when no organizations are loaded yet
       if (!isExplicitRefresh && organizations.length === 0) {
         setLoading(true);
       }
 
       try {
-        // Verificar se é Super Admin (FAIL CLOSED)
-        let isAdmin = false;
-        let rpcData: any = null;
-        let rpcError: any = null;
+        let isAdmin = user.email?.trim().toLowerCase() === SUPER_ADMIN_EMAIL;
         try {
           const result = await supabase.rpc('is_platform_admin');
-          rpcData = result.data;
-          rpcError = result.error;
-          if (rpcError) {
-            console.error('Erro ao verificar status de admin:', rpcError);
-            isAdmin = false;
-          } else {
-            isAdmin = rpcData === true;
+          if (!result.error && result.data === true) {
+            isAdmin = true;
+          } else if (result.error) {
+            console.error('Erro ao verificar status de admin:', result.error);
           }
         } catch (e) {
-          console.error('Exceção ao verificar status de admin:', e);
-          isAdmin = false;
+          console.error('Excecao ao verificar status de admin:', e);
         }
         setIsSuperAdmin(isAdmin);
 
-        console.log('[ADMIN RPC DEBUG][OrganizationContext]', {
-          data: rpcData,
-          error: rpcError?.message ?? null,
-          code: rpcError?.code ?? null,
-          hint: rpcError?.hint ?? null,
-          details: rpcError?.details ?? null,
-          userId: user?.id ?? null,
-        });
-
-        // Recuperar modo de simulação
         const savedSimMode = localStorage.getItem('futcrm_admin_sim_mode') as SimulationMode;
-
         if (isAdmin && (savedSimMode === 'basic' || savedSimMode === 'premium')) {
           setSimulationModeState(savedSimMode);
         } else {
@@ -188,53 +120,73 @@ export const OrganizationProvider: React.FC<{ children: ReactNode }> = ({ childr
           return [];
         }
 
-        if (data) {
-          const memberships = data
-            .map((m: any) => {
-              const org = Array.isArray(m.organizations) ? m.organizations[0] : m.organizations;
-              if (!org) return null;
-              const savedFormat = (localStorage.getItem(`futcrm_format_${org.id}`) as MatchFormat) || null;
-              return {
-                organization_id: m.organization_id,
-                role: m.role,
-                organization: {
-                  ...org,
-                  game_format: (org.game_format as MatchFormat) || savedFormat || 'Fut7',
-                },
-              };
-            })
-            .filter((m: any) => !!m?.organization) as Membership[];
+        const rawMemberships = data || [];
+        const orgIds = rawMemberships.map((m: any) => m.organization_id);
 
-          setOrganizations(memberships);
+        let settingsMap: Record<string, any> = {};
+        if (orgIds.length > 0) {
+          try {
+            const { data: settingsData } = await supabase
+              .from('settings')
+              .select('organization_id, logo_url')
+              .in('organization_id', orgIds);
 
-          const explicitId = targetOrgId || localStorage.getItem('active_organization_id');
-          const validMembership = explicitId
-            ? memberships.find((m) => m.organization_id === explicitId)
-            : null;
-
-          if (validMembership) {
-            setCurrentOrganization(validMembership.organization);
-            setRole(validMembership.role);
-            localStorage.setItem('active_organization_id', validMembership.organization_id);
-          } else if (memberships.length === 1) {
-            const single = memberships[0];
-            setCurrentOrganization(single.organization);
-            setRole(single.role);
-            localStorage.setItem('active_organization_id', single.organization_id);
-          } else if (memberships.length > 1) {
-            const first = memberships[0];
-            setCurrentOrganization(first.organization);
-            setRole(first.role);
-            localStorage.setItem('active_organization_id', first.organization_id);
-          } else {
-            setCurrentOrganization(null);
-            setRole(null);
-            localStorage.removeItem('active_organization_id');
+            if (settingsData) {
+              settingsData.forEach((s: any) => {
+                settingsMap[s.organization_id] = s;
+              });
+            }
+          } catch (e) {
+            console.error('Erro ao carregar settings das organizações:', e);
           }
-
-          return memberships;
         }
-        return [];
+
+        const memberships = rawMemberships
+          .map((m: any) => {
+            const org = Array.isArray(m.organizations) ? m.organizations[0] : m.organizations;
+            if (!org) return null;
+            const orgSettings = settingsMap[m.organization_id];
+
+            return {
+              organization_id: m.organization_id,
+              role: m.role,
+              organization: {
+                ...org,
+                game_format: (org.game_format as MatchFormat) || 'Fut7',
+                logo_url: orgSettings?.logo_url || org.logo_url || null,
+              },
+            };
+          })
+          .filter((m: any) => !!m?.organization) as Membership[];
+
+        setOrganizations(memberships);
+
+        const explicitId = targetOrgId || localStorage.getItem('active_organization_id');
+        const validMembership = explicitId
+          ? memberships.find((m) => m.organization_id === explicitId)
+          : null;
+
+        if (validMembership) {
+          setCurrentOrganization(validMembership.organization);
+          setRole(validMembership.role);
+          localStorage.setItem('active_organization_id', validMembership.organization_id);
+        } else if (memberships.length === 1) {
+          const single = memberships[0];
+          setCurrentOrganization(single.organization);
+          setRole(single.role);
+          localStorage.setItem('active_organization_id', single.organization_id);
+        } else if (memberships.length > 1) {
+          const first = memberships[0];
+          setCurrentOrganization(first.organization);
+          setRole(first.role);
+          localStorage.setItem('active_organization_id', first.organization_id);
+        } else {
+          setCurrentOrganization(null);
+          setRole(null);
+          localStorage.removeItem('active_organization_id');
+        }
+
+        return memberships;
       } catch (err) {
         console.error('Unexpected error loading organizations:', err);
         setOrganizations([]);
@@ -245,7 +197,7 @@ export const OrganizationProvider: React.FC<{ children: ReactNode }> = ({ childr
         setLoading(false);
       }
     },
-    [user, isDemoAuth, organizations.length]
+    [user, organizations.length]
   );
 
   useEffect(() => {
@@ -262,65 +214,52 @@ export const OrganizationProvider: React.FC<{ children: ReactNode }> = ({ childr
   };
 
   const updateCurrentOrganization = (updatedFields: Partial<Organization>) => {
-    setCurrentOrganization((prev) => (prev ? { ...prev, ...updatedFields } : null));
+    // A modalidade e imutavel: nunca permitir alteracao via estado do cliente.
+    const safeFields = { ...updatedFields };
+    delete safeFields.game_format;
+
+    setCurrentOrganization((prev) => (prev ? { ...prev, ...safeFields } : null));
     setOrganizations((prev) =>
       prev.map((m) =>
         m.organization_id === currentOrganization?.id
-          ? { ...m, organization: { ...m.organization, ...updatedFields } }
+          ? { ...m, organization: { ...m.organization, ...safeFields } }
           : m
       )
     );
   };
 
-  const updateGameFormat = useCallback(
-    async (format: MatchFormat): Promise<{ success: boolean; error?: string }> => {
+  const updateLogoUrl = useCallback(
+    async (logoUrl: string): Promise<{ success: boolean; error?: string }> => {
       try {
         if (!currentOrganization) {
           return { success: false, error: 'Nenhuma organização ativa.' };
         }
 
-        // Modo de testes / Demo local
-        if (isDemoAuth || user?.id === 'demo-super-admin-id' || currentOrganization.id === 'demo-org-id') {
-          localStorage.setItem('futcrm_demo_game_format', format);
-          setCurrentOrganization((prev) => (prev ? { ...prev, game_format: format } : null));
-          setOrganizations((prev) =>
-            prev.map((m) =>
-              m.organization_id === currentOrganization.id
-                ? { ...m, organization: { ...m.organization, game_format: format } }
-                : m
-            )
-          );
-          return { success: true };
-        }
-
-        // Salvar fallback local
-        localStorage.setItem(`futcrm_format_${currentOrganization.id}`, format);
-
-        // Supabase update
         const { error } = await supabase
-          .from('organizations')
-          .update({ game_format: format })
-          .eq('id', currentOrganization.id);
+          .from('settings')
+          .update({ logo_url: logoUrl, updated_at: new Date().toISOString() })
+          .eq('organization_id', currentOrganization.id);
 
         if (error) {
-          console.warn('Aviso ao atualizar game_format no Supabase (será sincronizado quando a migration for executada):', error.message);
+          console.error('Erro ao salvar logo da organização:', error);
+          return { success: false, error: error.message || 'Erro ao salvar a logo do racha.' };
         }
 
-        setCurrentOrganization((prev) => (prev ? { ...prev, game_format: format } : null));
+        setCurrentOrganization((prev) => (prev ? { ...prev, logo_url: logoUrl } : null));
         setOrganizations((prev) =>
           prev.map((m) =>
             m.organization_id === currentOrganization.id
-              ? { ...m, organization: { ...m.organization, game_format: format } }
+              ? { ...m, organization: { ...m.organization, logo_url: logoUrl } }
               : m
           )
         );
         return { success: true };
       } catch (err: any) {
-        console.error('Exceção ao atualizar formato de futebol:', err);
-        return { success: false, error: err.message || 'Erro ao salvar modalidade de futebol.' };
+        console.error('Exceção ao atualizar logo do racha:', err);
+        return { success: false, error: err.message || 'Erro ao salvar a logo do racha.' };
       }
     },
-    [currentOrganization, isDemoAuth, user?.id]
+    [currentOrganization]
   );
 
   const refreshOrganizations = async (targetOrgId?: string): Promise<Membership[]> => {
@@ -329,9 +268,6 @@ export const OrganizationProvider: React.FC<{ children: ReactNode }> = ({ childr
 
   const checkSubscriptionStatus = (org: Organization | null): boolean => {
     if (!org) return false;
-    // No modo demo a assinatura sempre é válida
-    if (org.id === 'demo-org-id') return true;
-
     const { subscription_status, trial_ends_at, subscription_ends_at } = org;
     const now = Date.now();
 
@@ -349,15 +285,16 @@ export const OrganizationProvider: React.FC<{ children: ReactNode }> = ({ childr
   };
 
   const isSubscriptionActive = checkSubscriptionStatus(currentOrganization);
-  const isPremium = currentOrganization?.plan_type === 'premium';
-  const hasPremiumAccess = isPremium && isSubscriptionActive;
+  const isTrial = currentOrganization?.subscription_status === 'trial' && isSubscriptionActive;
+  // Plano único: qualquer assinatura ativa/trial libera acesso completo (compatível com registros legados "basic")
+  const isPremium = isSubscriptionActive;
+  const hasPremiumAccess = isSubscriptionActive;
 
-  // Acesso efetivo que controla a interface (permite simulação pelo Super ADM)
   const effectivePremiumAccess = React.useMemo(() => {
     if (isSuperAdmin) {
       if (simulationMode === 'premium') return true;
       if (simulationMode === 'basic') return false;
-      return true; // 'normal' - Super ADM sempre tem acesso na interface
+      return true;
     }
     return hasPremiumAccess;
   }, [isSuperAdmin, simulationMode, hasPremiumAccess]);
@@ -374,12 +311,13 @@ export const OrganizationProvider: React.FC<{ children: ReactNode }> = ({ childr
         isPremium,
         hasPremiumAccess,
         effectivePremiumAccess,
+        isTrial,
         isSuperAdmin,
         simulationMode,
         setSimulationMode,
         switchOrganization,
         updateCurrentOrganization,
-        updateGameFormat,
+        updateLogoUrl,
         refreshOrganizations,
       }}
     >

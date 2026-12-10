@@ -5,7 +5,7 @@ const STORAGE_KEY = 'crmfut_local_state_v14';
 export const defaultInitialState: AppState = {
   isLoggedIn: false,
   tenantId: null,
-  saasPlan: 'basico',
+  saasPlan: 'premium',
   role: 'ADM',
   currentFormat: 'Fut7',
   currentTeamCount: 2,
@@ -31,37 +31,19 @@ export const localStorageService = {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
-        const parsed = JSON.parse(saved);
-        // Migração suave do valor padrão antigo de 60 para o oficial de 50
-        if (parsed.defaultMensalistaVal === 60 || !parsed.defaultMensalistaVal) {
-          parsed.defaultMensalistaVal = 50;
-        }
-        if (!parsed.defaultDiaristaVal) {
-          parsed.defaultDiaristaVal = 20;
-        }
-        if (!parsed.selectedMonth || parsed.selectedMonth === 'Agosto') {
-          parsed.selectedMonth = 'Outubro 2026';
-        }
-        // Se houver jogadores demo antigos salvos em cache local com contagem desatualizada, redefinir para sincronizar
-        if (parsed.players && Array.isArray(parsed.players) && parsed.players.some((p: any) => p.id?.startsWith('dev-'))) {
-          const mensCount = parsed.players.filter((p: any) => (p.category || '').toLowerCase().trim() === 'mensalista').length;
-          if (mensCount !== 22) {
-            parsed.players = [];
-          }
-        }
-        return parsed;
+        return { ...JSON.parse(JSON.stringify(defaultInitialState)), ...JSON.parse(saved) };
       }
     } catch (e) {
-      console.error("Failed to load state", e);
+      console.error('Failed to load state', e);
     }
     return JSON.parse(JSON.stringify(defaultInitialState));
   },
-  
+
   saveState: (state: AppState): void => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (e) {
-      console.error("Failed to save state", e);
+      console.error('Failed to save state', e);
     }
   },
 
@@ -69,7 +51,7 @@ export const localStorageService = {
     try {
       localStorage.removeItem(STORAGE_KEY);
     } catch (e) {
-      console.error("Failed to clear state", e);
+      console.error('Failed to clear state', e);
     }
-  }
+  },
 };

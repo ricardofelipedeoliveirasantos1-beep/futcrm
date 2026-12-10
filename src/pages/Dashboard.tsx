@@ -4,39 +4,42 @@ import { useOrganization } from '../store/OrganizationContext';
 import type { MatchFormat } from '../types';
 import { useNavigate } from 'react-router-dom';
 import clsx from 'clsx';
-import { AlertTriangle, Bell, Shield, Users, CalendarDays, Target, Star, Award, Trophy, History, MapPin, Skull } from 'lucide-react';
+import { AlertTriangle, Bell, Shield, Users, CalendarDays, Trophy, History, MapPin, Skull } from 'lucide-react';
 import { PremiumRankingCard } from '../components/dashboard/PremiumRankingCard';
 import { useRankings } from '../hooks/useRankings';
 import { BirthdaysCard } from '../components/dashboard/BirthdaysCard';
 import { GeneralFinanceCard } from '../components/dashboard/GeneralFinanceCard';
 
+const SeasonBarsIcon: React.FC<{ className?: string }> = ({ className }) => (
+  <svg viewBox="0 0 24 24" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+    <rect x="3" y="10" width="3.5" height="10" rx="1" fill="#22D3EE" />
+    <rect x="8.25" y="6" width="3.5" height="14" rx="1" fill="#F59E0B" />
+    <rect x="13.5" y="3" width="3.5" height="17" rx="1" fill="#4ADE80" />
+    <rect x="18.75" y="7" width="2.25" height="13" rx="1" fill="#A78BFA" />
+  </svg>
+);
+
 const SoccerBallIcon: React.FC<{ className?: string }> = ({ className }) => (
-  <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    <circle cx="12" cy="12" r="10" />
-    <polygon points="12 7 15.5 9.5 14 13.5 10 13.5 8.5 9.5" fill="currentColor" fillOpacity="0.25" />
-    <line x1="12" y1="2" x2="12" y2="7" />
-    <line x1="21.5" y1="8.5" x2="15.5" y2="9.5" />
-    <line x1="18" y1="19.5" x2="14" y2="13.5" />
-    <line x1="6" y1="19.5" x2="10" y2="13.5" />
-    <line x1="2.5" y1="8.5" x2="8.5" y2="9.5" />
+  <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7l3 2.2-1.1 3.4H10.1L9 9.2 12 7Z" fill="currentColor" fillOpacity="0.18" />
+    <path d="M12 3v4M20.2 9l-3.8 1.2M17 19l-2.1-3M7 19l2.1-3M3.8 9 7.6 10.2" />
   </svg>
 );
 
 const CleatBootIcon: React.FC<{ className?: string }> = ({ className }) => (
-  <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M3 14 L7 14 L10 11 L15 11 L17 13 L21 13 C22 13 22.5 14 21.5 15 L19 17.5 C18 18.5 16.5 19 15 19 L4 19 C3 19 2 18 2 17 L2 15 C2 14.5 2.5 14 3 14 Z" fill="currentColor" fillOpacity="0.25" />
-    <circle cx="6" cy="21" r="1" fill="currentColor" />
-    <circle cx="11" cy="21" r="1" fill="currentColor" />
-    <circle cx="16" cy="21" r="1" fill="currentColor" />
+  <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M3 14h4l3-3h4.5l2 2H21c.8 0 1.2.9.7 1.6L19 18a4 4 0 0 1-3.2 1.6H4.5A2.5 2.5 0 0 1 2 17.1V15c0-.6.4-1 1-1Z" fill="currentColor" fillOpacity="0.18" />
+    <path d="M6 20v1M11 20v1M16 20v1" />
   </svg>
 );
 
+
+
 const Dashboard: React.FC = () => {
   const { state } = useAppContext();
-  const { currentOrganization, effectivePremiumAccess } = useOrganization();
+  const { currentOrganization, isTrial } = useOrganization();
 
-
-  
   const navigate = useNavigate();
   const { rankingPontos, rankingGols, rankingAssistencias, rankingCampeoes, rankingRalabosta } = useRankings();
 
@@ -48,6 +51,7 @@ const Dashboard: React.FC = () => {
   const totalMatches = state?.history?.length || 0;
   const totalGoals = players.reduce((sum, p) => sum + (p.goals || 0), 0);
   const totalAssists = players.reduce((sum, p) => sum + (p.assists || 0), 0);
+  const activeFormat = ((currentOrganization?.game_format as MatchFormat) || state?.currentFormat || 'Fut7').toUpperCase();
 
   const lastMatch = state?.history && state.history.length > 0 ? state.history[state.history.length - 1] : null;
   let championTeam = null;
@@ -77,77 +81,80 @@ const Dashboard: React.FC = () => {
 
         <div className="flex items-center gap-2 self-start sm:self-auto">
           <span className="px-3 py-1 rounded-xl bg-neon-cyan/10 border border-neon-cyan/40 text-neon-cyan font-black text-xs uppercase tracking-wider shadow-[0_0_8px_rgba(0,240,255,0.15)] flex items-center gap-1.5">
-            ⚽ {((currentOrganization?.game_format as MatchFormat) || state?.currentFormat || 'Fut7').toUpperCase()}
+            ⚽ {activeFormat}
           </span>
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-300 font-bold">
             <Shield className="w-3.5 h-3.5 text-primary" />
-            <span>{effectivePremiumAccess ? '👑 Plano Premium' : '🔵 Plano Básico'}</span>
+            <span>{isTrial ? 'Plano Premium (Modo Trial)' : 'Plano Premium'}</span>
           </div>
         </div>
       </div>
 
-      {/* RESUMO DA TEMPORADA */}
-      <div className="neon-card rounded-3xl p-4 md:p-5 border border-blue-500/20 bg-[#121214] shadow-[0_0_20px_rgba(59,130,246,0.05)] relative overflow-hidden">
-        <div className="flex items-center gap-2 mb-4">
-          <Award className="w-4 h-4 text-slate-300" />
-          <h2 className="text-sm font-black text-white uppercase tracking-widest">Resumo da Temporada</h2>
+      {/* ESTATÍSTICAS GERAIS DO RACHA */}
+      <div className="relative overflow-hidden rounded-[28px] border border-cyan-400/50 bg-[linear-gradient(180deg,#0E111A_0%,#0B0E14_100%)] p-4 md:p-5 shadow-[0_0_24px_rgba(34,211,238,0.10),inset_0_1px_0_rgba(255,255,255,0.04)]">
+        <div className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-cyan-300/70 to-transparent" />
+        <div className="mb-4 flex items-center gap-2.5">
+          <SeasonBarsIcon className="w-5 h-5 shrink-0" />
+          <h2 className="text-base md:text-lg font-black text-white tracking-wide">Estatísticas Gerais do Racha</h2>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 md:gap-4">
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '10px' }}>
           {/* Jogadores */}
-          <div className="bg-[#18181b] p-3 rounded-2xl border border-blue-500/30 relative overflow-hidden group">
-            <Users className="absolute -right-3 -bottom-3 w-14 h-14 text-blue-500/5 group-hover:text-blue-500/10 transition-colors" />
-            <div className="relative z-10">
-              <div className="flex items-center gap-1 mb-1 text-blue-400">
-                <Users className="w-3.5 h-3.5" />
-              </div>
-              <p className="text-2xl font-black text-white leading-tight mt-0.5">{players.length}</p>
-              <span className="text-[10px] font-bold text-slate-400 block mt-0.5">Jogadores</span>
-              
-              <div className="mt-2 flex flex-col gap-0.5 text-[9px] font-black uppercase tracking-wider">
-                <span className="text-neon-green">{mensalistasCount} Mensalistas</span>
-                <span className="text-neon-red">{diaristasCount} Diaristas</span>
-              </div>
+          <div className="relative overflow-hidden rounded-2xl border border-cyan-400/70 bg-[linear-gradient(180deg,#121a24_0%,#0c121a_100%)] px-3 py-1.5 shadow-[0_0_16px_rgba(34,211,238,0.12)] h-[108px] sm:h-[112px] flex flex-col justify-between">
+            <div className="flex items-start justify-between gap-2">
+              <div className="text-cyan-300 shrink-0"><Users className="w-4 h-4 sm:w-[18px] sm:h-[18px]" /></div>
+              <span className="text-[8px] sm:text-[9px] font-black uppercase tracking-[0.05em] text-slate-100 text-right leading-tight">JOGADORES NO APP</span>
             </div>
+            <div className="flex items-end justify-center gap-1 leading-none whitespace-nowrap my-0.5">
+              <span className="text-lime-400 text-[28px] sm:text-[32px] font-black leading-none tracking-tight">{mensalistasCount}</span>
+              <span className="text-slate-300 text-sm font-bold leading-none pb-1">+</span>
+              <span className="text-orange-400 text-[28px] sm:text-[32px] font-black leading-none tracking-tight">{diaristasCount}</span>
+              <span className="text-slate-300 text-sm font-bold leading-none pb-1">=</span>
+              <span className="text-white text-[42px] sm:text-[48px] font-black leading-none tracking-tight">{players.length}</span>
+            </div>
+            <p className="text-[7px] sm:text-[8px] font-bold uppercase tracking-[0.04em] text-cyan-200/80 text-center leading-tight">TOTAL DE JOGADORES CADASTRADOS</p>
           </div>
 
           {/* Partidas */}
-          <div className="bg-[#18181b] p-3 rounded-2xl border border-orange-500/30 relative overflow-hidden group">
-            <Trophy className="absolute -right-3 -bottom-3 w-14 h-14 text-orange-500/5 group-hover:text-orange-500/10 transition-colors" />
-            <div className="relative z-10">
-              <div className="flex items-center gap-1 mb-1 text-orange-400">
-                <CalendarDays className="w-3.5 h-3.5" />
-              </div>
-              <p className="text-2xl font-black text-white leading-tight mt-0.5">{totalMatches}</p>
-              <span className="text-[10px] font-bold text-slate-400 block mt-0.5">Partidas</span>
+          <div className="relative overflow-hidden rounded-2xl border border-amber-400/70 bg-[linear-gradient(180deg,#1a1710_0%,#12110d_100%)] px-3 py-1.5 shadow-[0_0_16px_rgba(251,191,36,0.10)] h-[108px] sm:h-[112px] flex flex-col justify-between">
+            <div className="flex items-start justify-between gap-2">
+              <div className="text-amber-400 shrink-0"><CalendarDays className="w-4 h-4 sm:w-[18px] sm:h-[18px]" /></div>
+              <span className="text-[8px] sm:text-[9px] font-black uppercase tracking-[0.05em] text-slate-100 text-right leading-tight">PARTIDAS</span>
             </div>
+            <div className="flex items-center justify-center my-0.5">
+              <span className="text-white text-[44px] sm:text-[52px] font-black leading-none tracking-tight whitespace-nowrap">{totalMatches}</span>
+            </div>
+            <p className="text-[7px] sm:text-[8px] font-bold uppercase tracking-[0.04em] text-amber-200/80 text-center leading-tight">TOTAL DE PARTIDAS REGISTRADAS</p>
           </div>
 
           {/* Gols */}
-          <div className="bg-[#18181b] p-3 rounded-2xl border border-green-500/30 relative overflow-hidden group">
-            <Target className="absolute -right-3 -bottom-3 w-14 h-14 text-green-500/5 group-hover:text-green-500/10 transition-colors" />
-            <div className="relative z-10">
-              <div className="flex items-center gap-1 mb-1 text-green-400">
-                <Target className="w-3.5 h-3.5" />
-              </div>
-              <p className="text-2xl font-black text-white leading-tight mt-0.5">{totalGoals}</p>
-              <span className="text-[10px] font-bold text-slate-400 block mt-0.5">Gols</span>
+          <div className="relative overflow-hidden rounded-2xl border border-lime-400/70 bg-[linear-gradient(180deg,#141c12_0%,#0d140d_100%)] px-3 py-1.5 shadow-[0_0_16px_rgba(163,230,53,0.10)] h-[108px] sm:h-[112px] flex flex-col justify-between">
+            <div className="flex items-start justify-between gap-2">
+              <div className="text-lime-400 shrink-0"><SoccerBallIcon className="w-4 h-4 sm:w-[18px] sm:h-[18px]" /></div>
+              <span className="text-[8px] sm:text-[9px] font-black uppercase tracking-[0.05em] text-slate-100 text-right leading-tight">GOLS</span>
             </div>
+            <div className="flex items-center justify-center my-0.5">
+              <span className="text-white text-[44px] sm:text-[52px] font-black leading-none tracking-tight whitespace-nowrap">{totalGoals}</span>
+            </div>
+            <p className="text-[7px] sm:text-[8px] font-bold uppercase tracking-[0.04em] text-lime-200/80 text-center leading-tight">TOTAL DE GOLS MARCADOS NO RACHA</p>
           </div>
 
           {/* Assistências */}
-          <div className="bg-[#18181b] p-3 rounded-2xl border border-purple-500/30 relative overflow-hidden group">
-            <Star className="absolute -right-3 -bottom-3 w-14 h-14 text-purple-500/5 group-hover:text-purple-500/10 transition-colors" />
-            <div className="relative z-10">
-              <div className="flex items-center gap-1 mb-1 text-purple-400">
-                <Star className="w-3.5 h-3.5" />
-              </div>
-              <p className="text-2xl font-black text-white leading-tight mt-0.5">{totalAssists}</p>
-              <span className="text-[10px] font-bold text-slate-400 block mt-0.5">Assistências</span>
+          <div className="relative overflow-hidden rounded-2xl border border-violet-400/70 bg-[linear-gradient(180deg,#191427_0%,#100d18_100%)] px-3 py-1.5 shadow-[0_0_16px_rgba(167,139,250,0.10)] h-[108px] sm:h-[112px] flex flex-col justify-between">
+            <div className="flex items-start justify-between gap-2">
+              <div className="text-violet-400 shrink-0"><CleatBootIcon className="w-4 h-4 sm:w-[18px] sm:h-[18px]" /></div>
+              <span className="text-[8px] sm:text-[9px] font-black uppercase tracking-[0.05em] text-slate-100 text-right leading-tight">ASSISTÊNCIAS</span>
             </div>
+            <div className="flex items-center justify-center my-0.5">
+              <span className="text-white text-[44px] sm:text-[52px] font-black leading-none tracking-tight whitespace-nowrap">{totalAssists}</span>
+            </div>
+            <p className="text-[7px] sm:text-[8px] font-bold uppercase tracking-[0.04em] text-violet-200/80 text-center leading-tight">TOTAL DE ASSISTÊNCIAS REGISTRADAS</p>
           </div>
         </div>
       </div>
+
+      {/* FINANCEIRO GERAL */}
+      <GeneralFinanceCard />
 
       {/* ÚLTIMA PARTIDA */}
       {lastMatch && (
@@ -284,9 +291,6 @@ const Dashboard: React.FC = () => {
           onClick={() => navigate('/ranking?cat=ralabosta')}
         />
       </div>
-
-      {/* FINANCEIRO GERAL */}
-      <GeneralFinanceCard />
 
       {/* CARD DE AVISOS NO DASHBOARD */}
       <div className="neon-card p-4 rounded-2xl space-y-3">

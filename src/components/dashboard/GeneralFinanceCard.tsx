@@ -1,8 +1,27 @@
-import React, { useMemo } from 'react';
+﻿import React, { useMemo } from 'react';
 import { useAppContext } from '../../store/AppContext';
-import { Wallet, Coins, Receipt, CalendarCheck, TrendingUp, AlertTriangle, BarChart3 } from 'lucide-react';
-import clsx from 'clsx';
+import { BarChart3, CreditCard, TrendingUp } from 'lucide-react';
 import { isGoalkeeper } from '../../utils/positionColors';
+
+const MoneyStackIcon: React.FC<{ className?: string }> = ({ className }) => (
+  <svg viewBox="0 0 24 24" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+    <ellipse cx="9" cy="7" rx="5.5" ry="2.2" fill="#FCD34D" stroke="#F59E0B" strokeWidth="0.8" />
+    <path d="M3.5 7v2.2c0 1.2 2.5 2.2 5.5 2.2s5.5-1 5.5-2.2V7" fill="#FBBF24" stroke="#F59E0B" strokeWidth="0.8" />
+    <path d="M3.5 9.2v2.2c0 1.2 2.5 2.2 5.5 2.2s5.5-1 5.5-2.2V9.2" fill="#F59E0B" stroke="#D97706" strokeWidth="0.8" />
+    <ellipse cx="15" cy="12.5" rx="5.5" ry="2.2" fill="#FDE68A" stroke="#F59E0B" strokeWidth="0.8" />
+    <path d="M9.5 12.5v2.2c0 1.2 2.5 2.2 5.5 2.2s5.5-1 5.5-2.2v-2.2" fill="#FBBF24" stroke="#F59E0B" strokeWidth="0.8" />
+    <path d="M9.5 14.7v2.2c0 1.2 2.5 2.2 5.5 2.2s5.5-1 5.5-2.2v-2.2" fill="#F59E0B" stroke="#D97706" strokeWidth="0.8" />
+  </svg>
+);
+
+const WalletNotesIcon: React.FC<{ className?: string }> = ({ className }) => (
+  <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h11A2.5 2.5 0 0 1 19 7.5V9" />
+    <rect x="3" y="8" width="18" height="11" rx="2.5" fill="currentColor" fillOpacity="0.12" />
+    <path d="M16 13.5h3v2h-3a1 1 0 1 1 0-2Z" fill="currentColor" fillOpacity="0.28" />
+    <path d="M7 5.5 9.5 3l2.5 2.5L9.5 8 7 5.5Z" fill="currentColor" fillOpacity="0.2" />
+  </svg>
+);
 
 export const GeneralFinanceCard: React.FC = () => {
   const { state } = useAppContext();
@@ -20,18 +39,16 @@ export const GeneralFinanceCard: React.FC = () => {
 
     const defaultMenVal = state?.defaultMensalistaVal || 50;
 
-    // 1. Arrecadação Total (Acumulada de todos os tempos):
-    // Mensalistas pagos em todos os meses registrados
     const allMensalistasTotal = Object.values(monthlyPayments).reduce((acc, monthMap) => {
       let monthSum = 0;
-      players.forEach(p => {
+      players.forEach((p) => {
         if ((p.category || '').toLowerCase().trim() === 'mensalista') {
           const payment = monthMap && monthMap[p.id];
           if (payment) {
             if (typeof payment === 'object' && payment !== null) {
-              if (payment.paid) monthSum += (payment.value || p.value || defaultMenVal);
+              if (payment.paid) monthSum += payment.value || p.value || defaultMenVal;
             } else if (payment === true) {
-              monthSum += (p.value || defaultMenVal);
+              monthSum += p.value || defaultMenVal;
             }
           }
         }
@@ -39,11 +56,10 @@ export const GeneralFinanceCard: React.FC = () => {
       return acc + monthSum;
     }, 0);
 
-    // Diaristas arrecadados em todas as partidas do histórico
     const allDiaristasTotal = history.reduce((acc, m) => {
       if (m.diaristaPayments) {
         Object.values(m.diaristaPayments).forEach((val: any) => {
-          acc += (parseFloat(val) || 0);
+          acc += parseFloat(val) || 0;
         });
       } else if (m.diaristasTotalValue) {
         acc += m.diaristasTotalValue;
@@ -52,16 +68,15 @@ export const GeneralFinanceCard: React.FC = () => {
     }, 0);
 
     const totalRevenue = allMensalistasTotal + allDiaristasTotal;
-
-    // 2. Despesas Totais (Todas as despesas cadastradas no sistema)
     const totalExpenses = expensesList.reduce((acc, e) => acc + (e.value || 0), 0);
 
-    // 3. Recebido no mês de referência e Pendências
-    const mensalistas = players.filter(p => (p.category || '').toLowerCase().trim() === 'mensalista' && !isGoalkeeper(p.position));
+    const mensalistas = players.filter(
+      (p) => (p.category || '').toLowerCase().trim() === 'mensalista' && !isGoalkeeper(p.position)
+    );
     let mensalistasPaidMonth = 0;
     let pendingMonth = 0;
 
-    mensalistas.forEach(p => {
+    mensalistas.forEach((p) => {
       const payment = currentMonthData[p.id];
       let isPaid = false;
       let paymentVal = p.value || defaultMenVal;
@@ -75,21 +90,18 @@ export const GeneralFinanceCard: React.FC = () => {
         isPaid = payment;
       }
 
-      if (isPaid) {
-        mensalistasPaidMonth += paymentVal;
-      } else {
-        pendingMonth += paymentVal;
-      }
+      if (isPaid) mensalistasPaidMonth += paymentVal;
+      else pendingMonth += paymentVal;
     });
 
     const diaristasPaidMonth = history.reduce((acc, m) => {
       const mDate = (m.date || '').toLowerCase();
-      const isCurrentMonth = mDate.includes(currentMonthName.toLowerCase()) || 
-                             mDate.includes(selectedMonth.toLowerCase());
+      const isCurrentMonth =
+        mDate.includes(currentMonthName.toLowerCase()) || mDate.includes(selectedMonth.toLowerCase());
       if (isCurrentMonth) {
         if (m.diaristaPayments) {
           Object.values(m.diaristaPayments).forEach((val: any) => {
-            acc += (parseFloat(val) || 0);
+            acc += parseFloat(val) || 0;
           });
         } else if (m.diaristasTotalValue) {
           acc += m.diaristasTotalValue;
@@ -99,159 +111,109 @@ export const GeneralFinanceCard: React.FC = () => {
     }, 0);
 
     const receivedMonth = mensalistasPaidMonth + diaristasPaidMonth;
-
-    // 4. Despesas (mês de referência)
     const expensesMonth = expensesList
-      .filter(e => e.month === selectedMonth)
+      .filter((e) => e.month === selectedMonth)
       .reduce((acc, e) => acc + (e.value || 0), 0);
 
-    // 6. Saldo Líquido Acumulado
+    const netProfitMonth = receivedMonth - expensesMonth;
     const accumulatedNetBalance = totalRevenue - totalExpenses;
+    const profitMargin = receivedMonth > 0 ? (netProfitMonth / receivedMonth) * 100 : 0;
 
     return {
+      selectedMonth,
       totalRevenue,
       totalExpenses,
       receivedMonth,
       expensesMonth,
       pendingMonth,
-      accumulatedNetBalance
+      netProfitMonth,
+      accumulatedNetBalance,
+      profitMargin,
     };
   }, [state]);
 
-  const formatBRL = (val: number) => {
-    return `R$ ${val.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  };
+  const formatBRL = (val: number) =>
+    `R$ ${val.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-  const isNetPositive = metrics.accumulatedNetBalance >= 0;
+  const formatPercent = (val: number) =>
+    `${val.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+
+  const indicadores = [
+    {
+      label: 'Total Vendido',
+      value: formatBRL(metrics.receivedMonth),
+      detail: `Acumulado: ${formatBRL(metrics.totalRevenue)}`,
+      Icon: WalletNotesIcon,
+      iconClass: 'text-cyan-300',
+      borderClass: 'border-cyan-400/50 shadow-[0_0_18px_rgba(34,211,238,0.12)]',
+      valueClass: 'text-cyan-300',
+    },
+    {
+      label: 'Lucro Líquido',
+      value: formatBRL(metrics.netProfitMonth),
+      detail: `Acumulado: ${formatBRL(metrics.accumulatedNetBalance)}`,
+      Icon: TrendingUp,
+      iconClass: 'text-emerald-300',
+      borderClass: 'border-emerald-400/50 shadow-[0_0_18px_rgba(16,185,129,0.12)]',
+      valueClass: 'text-emerald-300',
+    },
+    {
+      label: 'Despesas',
+      value: formatBRL(metrics.expensesMonth),
+      detail: `Acumulado: ${formatBRL(metrics.totalExpenses)}`,
+      Icon: CreditCard,
+      iconClass: 'text-sky-300',
+      borderClass: 'border-sky-400/50 shadow-[0_0_18px_rgba(56,189,248,0.12)]',
+      valueClass: 'text-sky-300',
+    },
+    {
+      label: 'Margem de Lucro',
+      value: formatPercent(metrics.profitMargin),
+      detail: `Pendências: ${formatBRL(metrics.pendingMonth)}`,
+      Icon: BarChart3,
+      iconClass: 'text-cyan-300',
+      borderClass: 'border-cyan-400/50 shadow-[0_0_18px_rgba(34,211,238,0.12)]',
+      valueClass: 'text-white',
+    },
+  ];
 
   return (
-    <div className="bg-[#0B101A] border border-[#00D9FF] rounded-3xl p-4 sm:p-5 shadow-[0_0_20px_rgba(0,217,255,0.22)] relative overflow-hidden">
-      {/* Cabeçalho */}
-      <div className="flex items-center justify-between mb-4 sm:mb-5">
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-[#00D9FF]/10 border border-[#00D9FF]/40 flex items-center justify-center text-[#00D9FF] shadow-[0_0_12px_rgba(0,217,255,0.3)] shrink-0">
-            <Wallet className="w-5 h-5" />
-          </div>
-          <div>
-            <h2 className="text-base sm:text-lg font-black text-white tracking-wider uppercase leading-tight">
-              FINANCEIRO GERAL
-            </h2>
-            <p className="text-xs text-[#A1A1AA] font-medium mt-0.5">
-              Resumo financeiro do sistema
-            </p>
-          </div>
-        </div>
+    <div className="relative overflow-hidden rounded-[28px] border border-cyan-400/60 bg-[radial-gradient(circle_at_top,rgba(34,211,238,0.10),transparent_35%),linear-gradient(180deg,#0b1118_0%,#080c12_100%)] p-4 md:p-5 shadow-[0_0_28px_rgba(34,211,238,0.18),inset_0_1px_0_rgba(255,255,255,0.05)]">
+      <div className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-cyan-300/80 to-transparent" />
+      <div className="pointer-events-none absolute inset-x-10 bottom-0 h-px bg-gradient-to-r from-transparent via-cyan-400/60 to-transparent" />
 
-        {/* Ícone de gráfico decorativo à direita */}
-        <div className="w-9 h-9 rounded-xl bg-[#00D9FF]/10 border border-[#00D9FF]/30 flex items-center justify-center text-[#00D9FF] shadow-[0_0_8px_rgba(0,217,255,0.2)] shrink-0">
-          <BarChart3 className="w-4 h-4" />
+      <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center justify-center gap-2 sm:justify-start">
+          <MoneyStackIcon className="h-7 w-7 shrink-0" />
+          <h2 className="text-lg font-black uppercase tracking-[0.08em] text-white md:text-xl">
+            Financeiro Geral
+          </h2>
         </div>
+        <span className="self-center rounded-full border border-cyan-400/30 bg-cyan-400/10 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-cyan-200 sm:self-auto">
+          Período: {metrics.selectedMonth}
+        </span>
       </div>
 
-      {/* Grade de Indicadores (2 Colunas x 3 Linhas) */}
-      <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-        {/* Card 1 — Arrecadação Total (Verde) */}
-        <div className="rounded-2xl p-3 sm:p-3.5 border border-[#00E676]/40 bg-gradient-to-br from-[#00E676]/10 via-[#0B101A] to-[#08090D] shadow-[0_0_14px_rgba(0,230,118,0.12)] flex items-center justify-between relative overflow-hidden group">
-          <div className="shrink-0 mr-2">
-            <Coins className="w-7 h-7 sm:w-8 sm:h-8 text-[#00E676] drop-shadow-[0_0_8px_rgba(0,230,118,0.5)]" />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {indicadores.map(({ label, value, detail, Icon, iconClass, borderClass, valueClass }) => (
+          <div
+            key={label}
+            className={`min-w-0 rounded-2xl border bg-[linear-gradient(180deg,rgba(17,34,58,0.95)_0%,rgba(8,14,24,0.98)_100%)] p-3.5 ${borderClass}`}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className={`shrink-0 ${iconClass}`}>
+                <Icon className="h-7 w-7 sm:h-8 sm:w-8" />
+              </div>
+              <span className="text-right text-[10px] font-black uppercase tracking-wider text-slate-300">
+                {label}
+              </span>
+            </div>
+            <p className={`mt-3 truncate text-xl font-black tracking-tight sm:text-2xl ${valueClass}`}>
+              {value}
+            </p>
+            <p className="mt-1 truncate text-[10px] font-semibold text-slate-400">{detail}</p>
           </div>
-          <div className="flex flex-col items-end justify-center min-w-0 flex-1 text-right">
-            <span className="text-white/90 text-[10px] sm:text-xs font-semibold tracking-tight truncate w-full">
-              Arrecadação Total
-            </span>
-            <span className="text-[#00E676] text-xs sm:text-sm md:text-base font-black tracking-tight mt-0.5 truncate w-full">
-              {formatBRL(metrics.totalRevenue)}
-            </span>
-          </div>
-        </div>
-
-        {/* Card 2 — Despesas Totais (Vermelho) */}
-        <div className="rounded-2xl p-3 sm:p-3.5 border border-[#FF405C]/40 bg-gradient-to-br from-[#FF405C]/10 via-[#0B101A] to-[#08090D] shadow-[0_0_14px_rgba(255,64,92,0.12)] flex items-center justify-between relative overflow-hidden group">
-          <div className="shrink-0 mr-2">
-            <Receipt className="w-7 h-7 sm:w-8 sm:h-8 text-[#FF405C] drop-shadow-[0_0_8px_rgba(255,64,92,0.5)]" />
-          </div>
-          <div className="flex flex-col items-end justify-center min-w-0 flex-1 text-right">
-            <span className="text-white/90 text-[10px] sm:text-xs font-semibold tracking-tight truncate w-full">
-              Despesas Totais
-            </span>
-            <span className="text-[#FF405C] text-xs sm:text-sm md:text-base font-black tracking-tight mt-0.5 truncate w-full">
-              {formatBRL(metrics.totalExpenses)}
-            </span>
-          </div>
-        </div>
-
-        {/* Card 3 — Recebido no mês (Verde) */}
-        <div className="rounded-2xl p-3 sm:p-3.5 border border-[#00E676]/40 bg-gradient-to-br from-[#00E676]/10 via-[#0B101A] to-[#08090D] shadow-[0_0_14px_rgba(0,230,118,0.12)] flex items-center justify-between relative overflow-hidden group">
-          <div className="shrink-0 mr-2">
-            <CalendarCheck className="w-7 h-7 sm:w-8 sm:h-8 text-[#00E676] drop-shadow-[0_0_8px_rgba(0,230,118,0.5)]" />
-          </div>
-          <div className="flex flex-col items-end justify-center min-w-0 flex-1 text-right">
-            <span className="text-white/90 text-[10px] sm:text-xs font-semibold tracking-tight truncate w-full">
-              Recebido no mês
-            </span>
-            <span className="text-[#00E676] text-xs sm:text-sm md:text-base font-black tracking-tight mt-0.5 truncate w-full">
-              {formatBRL(metrics.receivedMonth)}
-            </span>
-          </div>
-        </div>
-
-        {/* Card 4 — Despesas (mês) (Vermelho) */}
-        <div className="rounded-2xl p-3 sm:p-3.5 border border-[#FF405C]/40 bg-gradient-to-br from-[#FF405C]/10 via-[#0B101A] to-[#08090D] shadow-[0_0_14px_rgba(255,64,92,0.12)] flex items-center justify-between relative overflow-hidden group">
-          <div className="shrink-0 mr-2">
-            <TrendingUp className="w-7 h-7 sm:w-8 sm:h-8 text-[#FF405C] drop-shadow-[0_0_8px_rgba(255,64,92,0.5)]" />
-          </div>
-          <div className="flex flex-col items-end justify-center min-w-0 flex-1 text-right">
-            <span className="text-white/90 text-[10px] sm:text-xs font-semibold tracking-tight truncate w-full">
-              Despesas (mês)
-            </span>
-            <span className="text-[#FF405C] text-xs sm:text-sm md:text-base font-black tracking-tight mt-0.5 truncate w-full">
-              {formatBRL(metrics.expensesMonth)}
-            </span>
-          </div>
-        </div>
-
-        {/* Card 5 — Pendências (mês) (Vermelho) */}
-        <div className="rounded-2xl p-3 sm:p-3.5 border border-[#FF405C]/40 bg-gradient-to-br from-[#FF405C]/10 via-[#0B101A] to-[#08090D] shadow-[0_0_14px_rgba(255,64,92,0.12)] flex items-center justify-between relative overflow-hidden group">
-          <div className="shrink-0 mr-2">
-            <AlertTriangle className="w-7 h-7 sm:w-8 sm:h-8 text-[#FF405C] drop-shadow-[0_0_8px_rgba(255,64,92,0.5)]" />
-          </div>
-          <div className="flex flex-col items-end justify-center min-w-0 flex-1 text-right">
-            <span className="text-white/90 text-[10px] sm:text-xs font-semibold tracking-tight truncate w-full">
-              Pendências (mês)
-            </span>
-            <span className="text-[#FF405C] text-xs sm:text-sm md:text-base font-black tracking-tight mt-0.5 truncate w-full">
-              {formatBRL(metrics.pendingMonth)}
-            </span>
-          </div>
-        </div>
-
-        {/* Card 6 — Saldo Líquido Acumulado (Verde se positivo, Vermelho se negativo) */}
-        <div className={clsx(
-          "rounded-2xl p-3 sm:p-3.5 border flex items-center justify-between relative overflow-hidden group",
-          isNetPositive
-            ? "border-[#00E676]/40 bg-gradient-to-br from-[#00E676]/10 via-[#0B101A] to-[#08090D] shadow-[0_0_14px_rgba(0,230,118,0.12)]"
-            : "border-[#FF405C]/40 bg-gradient-to-br from-[#FF405C]/10 via-[#0B101A] to-[#08090D] shadow-[0_0_14px_rgba(255,64,92,0.12)]"
-        )}>
-          <div className="shrink-0 mr-2">
-            <Wallet className={clsx(
-              "w-7 h-7 sm:w-8 sm:h-8",
-              isNetPositive 
-                ? "text-[#00E676] drop-shadow-[0_0_8px_rgba(0,230,118,0.5)]" 
-                : "text-[#FF405C] drop-shadow-[0_0_8px_rgba(255,64,92,0.5)]"
-            )} />
-          </div>
-          <div className="flex flex-col items-end justify-center min-w-0 flex-1 text-right">
-            <span className="text-white/90 text-[10px] sm:text-xs font-semibold tracking-tight truncate w-full">
-              Saldo Líquido Acumulado
-            </span>
-            <span className={clsx(
-              "text-xs sm:text-sm md:text-base font-black tracking-tight mt-0.5 truncate w-full",
-              isNetPositive ? "text-[#00E676]" : "text-[#FF405C]"
-            )}>
-              {formatBRL(metrics.accumulatedNetBalance)}
-            </span>
-          </div>
-        </div>
+        ))}
       </div>
     </div>
   );
